@@ -12,10 +12,10 @@ VALUES
     (2, 1, '인문학', '#059669', 2),
     (3, 1, '철학', '#7C3AED', 3);
 
--- 3. 교양 아티클 시드 5편
+-- 3. 교양 아티클 시드 5편 (related_resources_json 포함)
 INSERT INTO articles (
     id, title, subtitle, default_category_name, source_type, status, publish_date,
-    estimated_read_minutes, key_takeaways_json, reflection_prompts_json
+    estimated_read_minutes, key_takeaways_json, reflection_prompts_json, related_resources_json
 )
 VALUES
 (
@@ -24,7 +24,8 @@ VALUES
     '시간의 흐름 속에서 대상과 자아의 동일성을 가르는 기준',
     '철학', 'CURATED', 'PUBLISHED', CURDATE(), 6,
     '["물리적 구성 요소의 동일성만으로는 시간에 따른 존재의 연속성을 설명하기 어렵다.", "형태와 기능의 연속성, 물질의 연속성 중 무엇을 본질로 보느냐에 따라 결론이 달라진다.", "이 사고실험은 개인의 자아, 조직 문화, 브랜드 정체성 문제로 그대로 확장된다."]',
-    '["오래된 부품으로 재조립한 배와 항해하며 수리한 배 중 어느 쪽을 진짜 테세우스의 배라고 보나요?", "5년 전의 나와 지금의 나를 여전히 같은 사람으로 묶어주는 가장 핵심적인 기준은 무엇인가요?"]'
+    '["오래된 부품으로 재조립한 배와 항해하며 수리한 배 중 어느 쪽을 진짜 테세우스의 배라고 보나요?", "5년 전의 나와 지금의 나를 여전히 같은 사람으로 묶어주는 가장 핵심적인 기준은 무엇인가요?"]',
+    '[{"type":"EXPERT_ARTICLE","title":"Personal Identity (Stanford Encyclopedia of Philosophy)","url":"https://plato.stanford.edu/entries/identity-personal/","author":"Eric T. Olson","reason":"기억의 연속성과 신체적 연속성을 둘러싼 현대 철학의 핵심 논변을 체계적으로 정리한 자료"},{"type":"PERSONAL_BLOG","title":"10년 전의 나와 지금의 나는 왜 같은 사람일까","url":"https://example.tistory.com/theseus-self","author":"독서 기록 예시","reason":"직업과 취향이 바뀐 뒤 겪는 개인적 정체성 고민을 일상 언어로 풀어낸 에세이"},{"type":"BOOK","title":"나는 누구인가: 인격 동일성에 관한 철학적 탐구","url":null,"author":"존 로크 외","reason":"기억과 의식의 연속성이 자아를 어떻게 구성하는지 원전 맥락으로 확장해 볼 책"}]'
 ),
 (
     2,
@@ -32,7 +33,8 @@ VALUES
     '이미 사라진 비용이 미래의 선택을 왜곡하는 심리적·경제적 메커니즘',
     '경제', 'CURATED', 'PUBLISHED', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 5,
     '["기회비용은 어떤 선택을 함으로써 포기한 대안 중 가장 가치가 큰 것이다.", "매몰비용은 이미 지출되어 회수할 수 없는 비용으로, 합리적 의사결정에서 제외해야 한다.", "현실에서는 손실 회피 편향과 일관성 욕구 때문에 매몰비용에 계속 추가 자원을 투입한다."]',
-    '["최근 시간이나 돈을 이미 많이 썼다는 이유만으로 계속 붙잡고 있는 일이 있나요?", "오늘 처음부터 다시 시작한다고 가정했을 때도 같은 선택을 할 수 있을까요?"]'
+    '["최근 시간이나 돈을 이미 많이 썼다는 이유만으로 계속 붙잡고 있는 일이 있나요?", "오늘 처음부터 다시 시작한다고 가정했을 때도 같은 선택을 할 수 있을까요?"]',
+    '[{"type":"EXPERT_ARTICLE","title":"The Psychology of Sunk Cost (Arkes & Blumer, 1985)","url":"https://doi.org/10.1016/0749-5978(85)90049-4","author":"Hal R. Arkes, Catherine Blumer","reason":"영화표와 시즌권 실험을 통해 매몰비용 효과를 실증한 행동경제학 고전 연구"},{"type":"PERSONAL_BLOG","title":"재미없는 책을 끝까지 읽고 마는 습관에 대하여","url":"https://example.tistory.com/sunk-cost-reading","author":"독서 기록 예시","reason":"경제학 개념을 독서·커리어 선택의 실제 경험에 대입해 돌아본 개인 글"},{"type":"BOOK","title":"생각에 관한 생각","url":null,"author":"대니얼 카너먼","reason":"손실 회피 편향과 시스템 1·2의 판단 오류를 폭넓게 살펴볼 수 있는 행동경제학 대표서"}]'
 ),
 (
     3,
@@ -40,7 +42,8 @@ VALUES
     '구텐베르크 이후 지식의 복제 비용 하락이 만든 개인화와 비판적 독서',
     '인문학', 'CURATED', 'PUBLISHED', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 7,
     '["인쇄술은 지식을 소수 권위의 독점에서 벗어나 표준화되고 검증 가능한 형태로 확산시켰다.", "소리 내어 함께 듣던 독서에서 조용히 혼자 읽는 묵독으로 바뀌며 내면적 자아가 강화되었다.", "새로운 미디어는 단순한 전달 도구가 아니라 인간의 기억·토론·권위 구조를 재편한다."]',
-    '["긴 종이책 대신 짧은 피드와 요약본으로 정보를 소비할 때, 나의 사고 방식은 어떻게 달라지고 있나요?", "내가 지식을 소비하는 방식을 의식적으로 바꾸고 싶은 습관이 있다면 무엇인가요?"]'
+    '["긴 종이책 대신 짧은 피드와 요약본으로 정보를 소비할 때, 나의 사고 방식은 어떻게 달라지고 있나요?", "내가 지식을 소비하는 방식을 의식적으로 바꾸고 싶은 습관이 있다면 무엇인가요?"]',
+    '[{"type":"EXPERT_ARTICLE","title":"The Printing Revolution in Early Modern Europe","url":"https://www.cambridge.org/core/books/printing-revolution-in-early-modern-europe/","author":"Elizabeth L. Eisenstein","reason":"인쇄술이 학문 표준화와 과학 혁명에 미친 구조적 변화를 다룬 역사 연구"},{"type":"BOOK","title":"생각하지 않는 사람들","url":null,"author":"니콜라스 카","reason":"디지털 하이퍼링크 환경이 깊은 독서와 장기 기억 형성에 미치는 영향을 현대적으로 비교할 책"}]'
 ),
 (
     4,
@@ -48,7 +51,8 @@ VALUES
     '개인의 합리적 이기심이 집단의 파국을 부르는 조건과 엘리너 오스트롬의 반론',
     '경제', 'CURATED', 'PUBLISHED', DATE_SUB(CURDATE(), INTERVAL 3 DAY), 6,
     '["배제성이 없고 경합성이 있는 공유자원은 방치될 경우 남획으로 고갈되기 쉽다.", "전통 경제학은 사유화나 국가 개입만을 해법으로 제시했다.", "엘리너 오스트롬은 명확한 경계, 자율 규칙, 상호 감시가 작동할 때 공동체도 자원을 지속 가능하게 관리함을 증명했다."]',
-    '["일상이나 조직에서 주인이 불분명해 방치되거나 남용되는 공유자원의 사례는 무엇이 있나요?", "그 문제를 해결하려면 사유화, 중앙 통제, 공동체 규칙 중 어떤 설계가 가장 적절할까요?"]'
+    '["일상이나 조직에서 주인이 불분명해 방치되거나 남용되는 공유자원의 사례는 무엇이 있나요?", "그 문제를 해결하려면 사유화, 중앙 통제, 공동체 규칙 중 어떤 설계가 가장 적절할까요?"]',
+    '[{"type":"EXPERT_ARTICLE","title":"The Tragedy of the Commons (Science, 1968)","url":"https://www.science.org/doi/10.1126/science.162.3859.1243","author":"Garrett Hardin","reason":"공유지 비극 논변의 출발점이 된 원전 논문"},{"type":"BOOK","title":"공유의 비극을 넘어","url":null,"author":"엘리너 오스트롬","reason":"국가나 시장만이 해법이라는 통념을 현장 조사로 반박한 노벨경제학상 수상작"}]'
 ),
 (
     5,
@@ -56,10 +60,11 @@ VALUES
     '트롤리 딜레마로 살펴보는 현대 윤리학의 두 축',
     '철학', 'CURATED', 'SCHEDULED', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 6,
     '["공리주의는 행위의 옳고 그름을 결과적으로 산출되는 최대 다수의 최대 행복으로 판단한다.", "칸트의 의무론은 결과와 무관하게 보편화 가능한 도덕 법칙과 인간 존엄성 준수를 요구한다.", "정책 결정과 기술 윤리 현장에서는 두 관점이 끊임없이 충돌하며 균형점을 찾는다."]',
-    '["다수를 살리기 위해 소수의 권리를 제한하는 결정이 정당화될 수 있는 한계선은 어디일까요?", "평소 중요한 선택을 할 때 나는 결과의 효율과 과정의 원칙 중 어느 쪽에 더 무게를 두나요?"]'
+    '["다수를 살리기 위해 소수의 권리를 제한하는 결정이 정당화될 수 있는 한계선은 어디일까요?", "평소 중요한 선택을 할 때 나는 결과의 효율과 과정의 원칙 중 어느 쪽에 더 무게를 두나요?"]',
+    '[{"type":"BOOK","title":"정의란 무엇인가","url":null,"author":"마이클 샌델","reason":"공리주의와 칸트 의무론의 충돌을 현실 사회 딜레마 사례로 친숙하게 비교하는 입문서"}]'
 );
 
--- 4. 아티클 본문 문단 블록 (하이라이팅 테스트용 긴 호흡 본문)
+-- 4. 아티클 본문 문단 블록 (20건)
 INSERT INTO article_blocks (article_id, block_order, block_type, content_text)
 VALUES
 (1, 0, 'HEADING', '끊임없이 교체되는 부품과 변하지 않는 이름'),
@@ -87,10 +92,41 @@ VALUES
 (5, 1, 'PARAGRAPH', '브레이크가 고장 난 전차가 선로 위 인부 다섯 명을 향해 달려가고 있다. 당신 옆에는 선로를 바꿀 수 있는 레버가 있지만, 선로를 바꾸면 다른 쪽에 서 있는 인부 한 명이 희생된다. 제러미 벤담과 존 스튜어트 밀로 대표되는 공리주의의 관점에서는 다섯 명의 생명을 구하기 위해 레버를 당기는 것이 더 큰 총효용을 낳으므로 도덕적으로 정당화되기 쉽다.'),
 (5, 2, 'PARAGRAPH', '반면 임마누엘 칸트의 의무론은 행위의 결과를 계산하기 전에 그 행위 자체가 보편적인 도덕 법칙이 될 수 있는지 묻는다. 인간은 결코 다른 목적을 위한 수단으로만 취급되어서는 안 되며, 그 자체로 존엄한 목적이라는 정언명령에 따르면 다수를 구한다는 명분으로 무고한 개인을 의도적으로 희생시키는 선택은 쉽게 용납되지 않는다. 자율주행차의 사고 알고리즘부터 팬데믹 시기의 자원 배분까지, 현대 사회의 난제들은 여전히 이 두 윤리 체계의 긴장 위에 놓여 있다.');
 
--- 5. 초기 확인용 샘플 학습 상태 · 직접 메모 · 캘린더 활동 로그 (어제 날짜 기준)
-INSERT INTO user_article_states (user_id, article_id, category_id, reading_status, last_read_at)
-VALUES (1, 2, 1, 'IN_PROGRESS', DATE_SUB(NOW(6), INTERVAL 1 DAY));
+-- 5. 초기 검증용 샘플 서재 항목 · 이어 읽기 위치 · 하이라이트/주석 1건 (어제 날짜 기준)
+INSERT INTO library_entries (
+    id, user_id, article_id, entry_kind, source_url, normalized_url, url_key_hash,
+    title, source_author, source_published_at, last_activity_at
+)
+VALUES (
+    1, 1, 2, 'READER', NULL, NULL, NULL,
+    '기회비용과 매몰비용: 왜 합리적 인간도 손해를 붙잡는가', NULL, NULL,
+    DATE_SUB(NOW(6), INTERVAL 1 DAY)
+);
 
+INSERT INTO user_article_states (user_id, article_id, category_id, last_block_id, reading_status, last_read_at)
+VALUES (
+    1, 2, 1,
+    (SELECT id FROM article_blocks WHERE article_id = 2 AND block_order = 2),
+    'IN_PROGRESS',
+    DATE_SUB(NOW(6), INTERVAL 1 DAY)
+);
+
+-- block_order = 2 본문: "반면 매몰비용은..." -> UTF-16 [3, 7) = "매몰비용"
+INSERT INTO highlights (
+    id, user_id, article_id, block_id, client_key,
+    start_offset, end_offset, selected_text, color_code, inline_memo, version, created_at
+)
+VALUES (
+    1, 1, 2,
+    (SELECT id FROM article_blocks WHERE article_id = 2 AND block_order = 2),
+    '17f84257-6e4f-45ac-9912-f313dd363717',
+    3, 7, '매몰비용', 'YELLOW',
+    '영화표를 샀을 때도 같은 판단을 했었지. 앞으로 얻을 효용만 따져야 한다.',
+    1,
+    DATE_SUB(NOW(6), INTERVAL 1 DAY)
+);
+
+-- 6. 후속 단계 호환용 기존 샘플 메모 및 활동 로그 유지
 INSERT INTO notes (id, user_id, article_id, category_id, note_type, title, content_md, recorded_date)
 VALUES (
     1, 1, NULL, 3, 'DIRECT_MEMO',
