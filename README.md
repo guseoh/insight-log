@@ -6,7 +6,7 @@
 
 ## 로컬 실행
 
-Git, Docker Compose, JDK 21, Node.js 20.9 이상 및 npm이 필요합니다.
+Git, Docker Compose, JDK 21, Node.js 22.13 이상(22.x LTS 기준) 및 npm이 필요합니다.
 PowerShell에서 프로젝트 루트 기준으로 실행합니다.
 
 ```powershell
