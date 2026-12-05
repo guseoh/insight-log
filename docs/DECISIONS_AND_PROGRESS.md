@@ -1,71 +1,69 @@
 # InsightLog — 아키텍처 결정사항 및 프로젝트 진행 현황
 
 - **저장소:** https://github.com/guseoh/insight-log
+- **문서 버전:** v0.2.1 (원문 읽기와 문장 주석 MVP 확정 및 스키마 보완 반영)
 - **최종 업데이트:** 2026-12-05
-- **프로젝트 성격:** 개인 데일리 교양 인사이트 학습 & 지식 아카이브 (로컬 웹 우선, 추후 배포 확장 가능 구조)
+- **프로젝트 성격:** 개인 로컬 교양 독서·문장 주석·재방문 아카이브 (로컬 웹 우선, 추후 배포 확장 가능 구조)
 
 ---
 
-## 1. 제품 방향성 및 핵심 가치 루프
+## 1. 제품 방향성 및 첫 버전(v0.2.1) 핵심 목표
 
-단순 메모장(입력 주제 부재)과 일반 아티클 서비스(읽고 휘발됨)의 한계를 해결하기 위해, **긴 호흡의 교양 인사이트 글을 읽고 하이라이팅·요약하며 직접 작성한 메모까지 날짜(캘린더)와 주제(커스텀 카테고리) 두 축으로 축적하는 개인 교양 서재**를 목표로 한다.
+InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정치·국제관계·경제·역사·과학을 넘나들며 교양을 쌓고, 같은 질문을 여러 관점(교양 칼럼·전문 자료·개인 블로그·책)으로 읽으며 생각을 넓히는 개인 서재다. (예술은 초기 관심 범위 제외)
 
-1. **Read & Highlight (Input):** 경제·인문학·철학을 비롯한 확장 가능한 교양 분야의 긴 아티클을 읽으며 핵심 문장을 문단 오프셋 기준으로 하이라이팅한다.
-2. **Synthesize (Output):** 추출된 하이라이트와 사유 질문(Reflection Prompts)을 바탕으로 마크다운 요약을 작성하고, 별도로 학습한 내용도 직접 메모로 남긴다.
-3. **Archive & Revisit (Retention):** 실질 학습 활동은 캘린더에 날짜별로 자동 집계되며, 커스텀 카테고리 서재에서 아티클 요약과 직접 메모를 통합 탐색·검색한다.
+강제 요약이나 퀴즈, 출석 체크 대신 **읽기 흐름을 끊지 않는 단일 핵심 루프**를 첫 버전에서 검증한다.
+
+1. **호기심으로 시작:** 사전 분류나 과제 없이 홈의 예시 칼럼 또는 관심 URL로 즉시 읽기 화면에 진입한다.
+2. **다른 관점으로 확장:** 예시 아티클에 연결된 개인 글·전문 자료·책 링크와 연결 이유(relatedResources)를 보고 관심 가는 자료로 확장한다.
+3. **원하는 만큼만 기록:** 글만 읽고 마칠 수도 있고, 남기고 싶은 문장에 형광펜 표시와 선택적 짧은 주석(최대 1,000자)을 붙인다.
+4. **내 표현으로 재방문:** 서재에서 제목·표시 문장·내 주석을 검색해 한 번의 클릭으로 원문의 정확한 구절 위치로 복원한다.
 
 ---
 
 ## 2. 주요 아키텍처 결정사항 (ADR 요약)
 
-| 결정 영역 | 채택안 | 채택 이유 및 트레이드오프 |
+| 결정 영역 | 채택안 (v0.2.1) | 채택 이유 및 트레이드오프 |
 | :--- | :--- | :--- |
-| **플랫폼 & 배포** | **Web 구축, 초기 배포 보류 (Localhost 우선)** | 책상 앞 긴 글 하이라이팅·마크다운 타이핑에 최적. 초기 인증·호스팅 부담을 제거하되 추후 멀티 기기 동기화·외부 공개 시 구조 재작성 없이 배포 가능 |
-| **인증 & 멀티유저** | **MVP 인증 제외 (user_id = 1 고정) + CurrentUserProvider 추상화** | Spring Security·JWT를 초기 범위에서 빼고 본질 기능에 집중. 단, DB user_id 컬럼과 추상화 계층을 유지해 추후 배포 시 구현체만 교체 |
-| **기술 스택** | **Spring Boot 3.x (Java 21, JPA, QueryDSL) + MySQL 8.0 + Next.js (App Router, TS, Tailwind)** | 백엔드 설계, 복합 인덱스, QueryDSL 동적 쿼리 및 실행 계획 학습 목적과 추후 정식 배포 확장성을 동시에 충족 |
-| **DB 스키마 관리** | **Flyway 미사용 → Docker initdb.d (01_schema.sql, 02_seed.sql) + JPA ddl-auto: validate** | 1인 로컬 초기 개발 시 Flyway 체크섬·버전 마찰 제거. MySQL DDL로 인덱스·제약을 직접 제어하고 validate로 엔티티 정합성 검증 |
-| **개발 협업 방식** | **초기 스캐폴딩·Step 1 SQL은 에이전트, Step 2 핵심 로직·쿼리는 직접 구현** | 반복 보일러플레이트는 자동화하고, JPA 매핑·트랜잭션·쿼리 최적화·하이라이트 알고리즘은 직접 작성하며 학습 극대화 |
-| **저장소 구조** | **단일 모노레포 (docker/, backend/, frontend/)** | 루트 1곳에만 .git을 유지해 인프라·백엔드·프론트엔드 변경 이력을 통합 관리 |
+| **MVP 범위 조정** | **원문 읽기 · 단일 문단 표시/주석 · 서재 검색/복원 · URL 가져오기 우선** | 요약 에디터, 직접 메모, 학습 캘린더, 다문단 일괄 표시, LLM 자동화는 일주일 실사용 후 도입 여부 판단으로 이연 (단, 기존 Step 1 DB 테이블은 보존) |
+| **플랫폼 & 배포** | **로컬 웹 우선 (배포 보류) + CurrentUserProvider 추상화** | PC 긴 글 읽기와 문장 주석에 최적. 초기 인증·호스팅 제거(user_id=1 고정), 추후 멀티유저·배포 시 추상화 구현체만 교체 |
+| **기술 스택** | **Spring Boot 3.x (Java 21, JPA, QueryDSL) + MySQL 8.0 + Next.js (App Router, TS, Tailwind)** | 백엔드 동시성(낙관적 락·멱등성)·인덱스·QueryDSL 커서/2-쿼리 검색 학습과 배포 확장성 동시 충족 |
+| **DB 스키마 관리** | **Flyway 미사용 → Docker initdb.d (01_schema.sql, 02_seed.sql) + JPA ddl-auto: validate** | 1인 로컬 초기 개발 시 마이그레이션 체크섬 마찰 제거, MySQL DDL 직접 제어 및 validate 정합성 검증 |
+| **관련 자료 저장** | **articles.related_resources_json 신설 및 홈·리더 API 응답 포함** | 핵심 목표인 다관점 자료(PERSONAL_BLOG, EXPERT_ARTICLE, BOOK + 연결 이유)를 별도 조인 없이 스냅샷으로 안정 제공 |
+| **시드 진입 & GET 순수성** | **GET /articles/{id}는 순수 읽기 유지, 시드 서재 연결은 POST /library/entries (mode: seed) 또는 첫 기록 시 생성** | GET 요청의 부수효과(INSERT)와 다중 탭 동시 진입 시 유니크 충돌 방지 |
+| **하이라이트 정합성 & 동시성** | **UTF-16 오프셋 + client_key 멱등성 + @Version(If-Match/ETag 412/428) + user_article_states 행 잠금** | 동일 문구 중복 출현 시에도 정확한 위치 복원, 재전송 중복·조용한 덮어쓰기 차단, 멀티유저 확장 시 타 독자 간 문단 락 경합 방지 |
+| **서재 커서 정렬 & 검색** | **library_entries.last_activity_at 역정규화 + (user_id, last_activity_at DESC, id DESC) 인덱스 + 2-쿼리 검색** | 테이블 간 COALESCE 정렬의 Filesort 제거, EXISTS 1차 커서 페이징 + 2차 일치 하이라이트 배치 조회로 글당 1카드 페이징 보장 |
+| **URL 정규화 & 한국어 추출** | **normalized_url + SHA-256 url_key_hash(UNIQUE) + 네이버 블로그 모바일/iframe 1회 추적(SSRF 재검사)** | InnoDB 인덱스 키 길이 제한(3072B) 회피, utm_* 제거·끝 슬래시 통일로 중복 방지, 네이버 블로그 iframe 본문 누락 대응 |
+| **API 공통 계약** | **JSON 식별자 문자열 직렬화(ToStringSerializer), ISO 8601 타임존 시각, 통일 에러 포맷(code/message/details/retryable)** | JS Number 정밀도 손실 예방 및 프론트엔드의 code 기반 일관된 장애 복구 분기 |
 
 ---
 
-## 3. MVP 범위 및 화면 구성
+## 3. MVP 범위 (v0.2.1)
 
-### 3.1 핵심 화면 (5개)
-- **홈 (/):** 오늘 발행된 데일리 아티클(없으면 최신 발행 글 폴백), 읽던 글(IN_PROGRESS) 이어보기
-- **아티클 리더 & 요약 (/articles/[articleId]):** 좌측 본문(문단 드래그 하이라이팅) + 우측 하이라이트 수집함 및 마크다운 요약 에디터(인용 삽입, 사유 질문, 완독 토글, 카테고리 변경)
-- **학습 캘린더 (/calendar):** 좌측 월간 그리드(카테고리 컬러 도트) + 우측 선택 일자 학습 상세 타임라인(아티클 단위 그룹핑 + 직접 메모)
-- **카테고리 서재 (/library):** 좌측 커스텀 카테고리 CRUD + 우측 통합 목록(전체 / 아티클 / 직접 메모), 상태 필터, 키워드 검색
-- **직접 메모 에디터 (/memos/new, /memos/[memoId]):** 아티클과 무관한 자유 교양 메모 작성·수정·삭제 및 날짜 지정
+### 3.1 포함 범위 (In-Scope)
+- **홈 (/):** 첫 방문 시 예시 칼럼(featuredArticle) 제시, 서재 항목 생성 후 이어 읽기(resumeEntry) 및 최근 표시(recentHighlights) 노출
+- **리더 & 주석 (/articles/[articleId]):** 600~700px 단열 본문, 관련 자료·책 링크 및 연결 이유, 단일 문단 UTF-16 오프셋 형광펜 즉시 저장, 선택적 주석(생성/수정/주석만 제거/전체 삭제 확인), 읽기 위치(last_block_id) 복원, 키보드 문단 구절 선택 접근성
+- **서재 & 검색 (/library):** reader/link 구분 목록, 제목·표시 문장·주석 통합 검색(글당 1카드 + 원문 순서 matches 발췌), 클릭 시 원문 구절 점프 및 위치 유실 시 인용 폴백
+- **URL 가져오기:** 공개 HTTP(S) URL 본문 추출(2MiB·10초 제한, 리디렉션마다 SSRF 재검사, 네이버 블로그 전처리), 추출 실패 시 재시도 또는 링크만 저장(LINK), 추후 본문 확보 시 동일 entryId로 READER 승격
 
-### 3.2 명시적 제외 범위 (MVP Out-of-Scope)
-- 회원가입·로그인·JWT·Spring Security, OAuth 소셜 로그인, 커뮤니티 공개·댓글 기능
-- Flyway 마이그레이션, 외부 URL 웹 클리퍼, PDF/EPUB 업로드, AI 실시간 초안 자동 생성 배치
-- 계층형 중첩 폴더, 양방향 백링크 그래프, Elasticsearch, 연간 잔디(Heatmap)·연속 학습일(Streak) 게이미피케이션
+### 3.2 후속 범위 (Post-MVP — 1주 실사용 후 판단)
+- 아티클 마크다운 요약 에디터, 독립 직접 메모, 학습 캘린더, 커스텀 카테고리 분류 UI, 다문단 일괄 표시 및 다중 색상
+- Markdown 내보내기, 원문 전체 전문 검색, 선택 문장 LLM 설명, AI 자동 생성·추천, 회원가입·로그인
 
 ---
 
-## 4. 핵심 도메인 불변 조건 및 DB 설계 요약
+## 4. 데이터베이스 스키마 현황 (MySQL 8.0 · 9개 테이블)
 
-### 4.1 도메인 불변 규칙 6가지
-1. **발행 아티클 본문 불변성:** 본문은 순서가 있는 article_blocks 배열로 저장하며, PUBLISHED 이후 content_text 수정을 금지해 기존 하이라이트 오프셋 깨짐을 원천 차단한다.
-2. **문단 오프셋 하이라이트 & 겹침 차단:** (block_id, start_offset, end_offset) 기준(0-based, 반열린구간)으로 저장한다. 문단 간 드래그는 프론트엔드에서 문단별로 분할 배치 전송하며, 동일 문단 내 구간 겹침은 백엔드에서 409 Conflict로 거부한다.
-3. **캘린더 실질 학습 집계 & 다중 일자 보존:** 아티클 단순 열람은 기록하지 않으며, 4종 이벤트(HIGHLIGHT_CREATED, ARTICLE_SUMMARY_SAVED, ARTICLE_COMPLETED, DIRECT_MEMO_SAVED)만 learning_activity_logs에 적재한다. 여러 날에 걸친 학습은 각 날짜에 모두 보존하고, 일별 상세 패널에서는 동일 일자·동일 아티클 이벤트를 1개 카드로 그룹핑한다.
-4. **통합 노트 모델 (notes):** ARTICLE_SUMMARY(article_id 필수, (user_id, article_id) UNIQUE)와 DIRECT_MEMO(article_id IS NULL, MySQL UNIQUE의 NULL 중복 허용 특성으로 다중 생성 가능)를 단일 테이블 + CHECK 제약으로 통합 관리한다.
-5. **카테고리 안전 삭제:** 카테고리 삭제 시 소속 기록을 연쇄 삭제하지 않고 ON DELETE SET NULL로 미분류(category_id = NULL)로 이관한다.
-6. **시간 기준 및 JPA 호환:** 날짜(DATE) 기준은 KST(+09:00)로 고정하며, Hibernate 6 ddl-auto: validate 호환을 위해 DATETIME(6), VARCHAR + CHECK(네이티브 ENUM 미사용), VARCHAR(7)을 사용한다.
-
-### 4.2 구축 완료 테이블 (8개)
-- users, categories, articles, article_blocks, user_article_states, highlights, notes, learning_activity_logs
-- **주요 인덱스 전략:**
-  - article_blocks: UNIQUE(article_id, block_order)로 문단 정렬 Filesort 제거
-  - highlights: (user_id, article_id, block_id, start_offset, end_offset)로 리더 복원 및 겹침 판정 커버링 인덱스 활용
-  - user_article_states: (user_id, reading_status, last_read_at DESC)로 홈 이어보기 상위 조회 최적화
-  - learning_activity_logs: (user_id, activity_date, category_id)로 월간 캘린더 범위 집계 최적화
+- **MVP 핵심 테이블 (6개):** users, articles(related_resources_json 포함), article_blocks, library_entries(신설), user_article_states(last_block_id 확장), highlights(client_key·version 확장)
+- **후속 단계 보존 테이블 (3개):** categories, notes, learning_activity_logs
+- **핵심 인덱스 및 제약:**
+  - library_entries: UNIQUE(user_id, url_key_hash), UNIQUE(user_id, article_id), INDEX(user_id, last_activity_at DESC, id DESC), CHECK(READER/LINK 일관성)
+  - highlights: UNIQUE(user_id, client_key), INDEX(user_id, article_id, block_id, start_offset, end_offset) 커버링 겹침 검사, INDEX(user_id, created_at DESC, id DESC) 홈 최근 표시 조회
+  - article_blocks: UNIQUE(article_id, block_order)로 문단 순서 정렬 Filesort 제거
+  - Hibernate 6 ddl-auto: validate 호환: DATETIME(6), VARCHAR + CHECK, VARCHAR(7) 유지
 
 ---
 
-## 5. 모노레포 구조 및 Git 규칙
+## 5. 모노레포 구조 및 운영 규칙
 
     insight-log/
     ├── .gitignore
@@ -81,21 +79,19 @@
     ├── backend/          # Java 21, Spring Boot 3.x, JPA, QueryDSL, p6spy
     └── frontend/         # Next.js App Router, TypeScript, Tailwind CSS
 
-- **커밋 컨벤션:** type(scope): 한글 요약
-  - type: feat, fix, refactor, test, chore, docs, style
-  - scope: infra, backend, frontend, root
-- **DB 초기화 명령어 (스키마 수정 시):** docker compose down -v && docker compose up -d
+- **커밋 컨벤션:** type(scope): 한글 요약 (type: feat/fix/refactor/test/chore/docs/style, scope: infra/backend/frontend/root)
+- **DB 초기화 명령어:** docker compose down -v && docker compose up -d
+- **협업 원칙:** 초기 스캐폴딩과 Step 1 SQL·문서는 에이전트가 구성하고, Step 2 이후 도메인 엔티티·동시성·쿼리·핵심 로직은 사용자가 직접 구현하며 학습한다.
 
 ---
 
-## 6. 단계별 진행 현황 (Roadmap)
+## 6. 단계별 진행 현황 (v0.2.1 구현 순서 기준)
 
-| 단계 | 작업 범위 | 상태 | 비고 |
+| 단계 | 작업 범위 | 상태 | 핵심 학습 · 검증 포인트 |
 | :--- | :--- | :--- | :--- |
-| **Step 0. 기획 & 설계** | 제품 방향성, 화면·유스케이스, 로컬 웹 전략, PRD, DB 모델링 확정 | **완료** | 본 문서에 반영 |
-| **Step 1. 기반 & DB 구축** | 모노레포 Git 세팅, Docker MySQL 8.0, Spring Boot/Next.js 스캐폴딩, 01_schema.sql·02_seed.sql 적재 | **진행 완료/검증 단계** | 에이전트 스캐폴딩 및 시드 5편 적용 |
-| **Step 2. 도메인 뼈대 & 홈** | 도메인형 패키지 구조, CurrentUserProvider, JPA 엔티티 8개(validate 통과), 오늘의 아티클 조회 API & 홈 화면 | **예정 (다음 단계)** | 직접 구현 시작 지점 |
-| **Step 3. 리더 & 하이라이트** | 문단 렌더러, 드래그 플로팅 툴바, Batch CRUD, 겹침 409 검증, 재진입 오프셋 복원 | **예정** | 커버링 인덱스·Selection 알고리즘 |
-| **Step 4. 통합 노트 & 로그** | 아티클 요약 Upsert(인용 삽입), 완독 토글, 직접 메모 CRUD, learning_activity_logs 자동 적재 | **예정** | 동일 트랜잭션 동기화 |
-| **Step 5. 캘린더 & 서재** | 월간 집계·일별 그룹핑, 카테고리 CRUD(안전 삭제), QueryDSL 통합 필터·검색 | **예정** | EXPLAIN 실행 계획 검증 |
-| **Step 6. 등록 & 내보내기** | 아티클 붙여넣기 등록(문단 자동 분할), 본문 불변 검증, 요약·하이라이트 .md 내보내기 | **예정** | E2E 흐름 마감 |
+| **Step 0. 기획 & 설계** | v0.2 원문 읽기·문장 주석 피벗 및 v0.2.1 보완 스펙 확정 | **완료** | 관련 자료, GET 순수성, 락 대상, 커서 인덱스, 네이버·SSRF 보완 |
+| **Step 1. 기반 & DB 구축** | 모노레포 Git, Docker MySQL 8.0, Spring Boot/Next.js 스캐폴딩, v0.2.1 DDL(9테이블) 및 시드 적용 | **완료** | CHECK 제약, UTF-16 샘플 오프셋, EXPLAIN 커서 인덱스 검증 |
+| **Step 2. 시드 리더 & 주석 저장** | 도메인 패키지, CurrentUserProvider, JPA 엔티티(validate), GET /home, GET /articles/{id}, PUT reading-position, POST/PATCH/DELETE highlights, 홈·리더·주석 UI | **예정 (다음 단계)** | @Version(If-Match 412/428), clientKey 멱등성, user_article_states 행 잠금, UTF-16 서로게이트 검증 |
+| **Step 3. 서재 검색 & 재방문** | POST/GET /library/entries(seed, 커서 페이징, 2-쿼리 통합 검색), 서재 UI, 원문 구절 점프 및 위치 유실 폴백 | **예정** | QueryDSL EXISTS 1차 페이징 + 2차 배치 매칭, 커서 정합성, EXPLAIN 검증 |
+| **Step 4. URL 가져오기 & 링크 카드** | URL 정규화·SHA-256 해시, 공개 주소/리디렉션 SSRF 방어, 2MiB/10초 제한 추출, 네이버 블로그 전처리, LINK→READER 승격 | **예정** | 스트림 크기 제한, HTML Sanitization, 동시 URL 등록 중복 방지 |
+| **Step 5. 마감 & 1주 실사용 검증** | 360px 반응형·키보드 문단 구절 선택 접근성, 장애 복구 UI(입력 유지·412 충돌 안내), 1주 사용 후 캘린더·요약·LLM 도입 판단 | **예정** | 7개 출시 검증 과제 E2E 통과 |
