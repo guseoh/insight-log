@@ -42,7 +42,12 @@ export function HighlightMemoPanel({
     <section
       role="dialog"
       aria-label="하이라이트 주석 편집"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4 shadow-xl sm:px-6"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          onClose();
+        }
+      }}
+      className="fixed inset-x-0 bottom-0 z-30 max-h-[80vh] overflow-y-auto border-t border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4 shadow-xl sm:px-6"
     >
       <div className="mx-auto max-w-[680px] space-y-3">
         <div className="flex items-start justify-between gap-3">
