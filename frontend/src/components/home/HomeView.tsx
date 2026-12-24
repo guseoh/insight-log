@@ -8,6 +8,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { UrlImportForm } from "@/components/library/UrlImportForm";
 import { ApiError, fetchHome } from "@/lib/api/client";
 import type { HomeResponse } from "@/lib/api/types";
 
@@ -164,6 +165,8 @@ export function HomeView() {
           아직 발행된 대표 칼럼이 없습니다.
         </section>
       )}
+
+      <UrlImportForm title="관심 URL로 바로 읽기" />
 
       {resume ? (
         <section aria-labelledby="resume-heading" className="space-y-3">

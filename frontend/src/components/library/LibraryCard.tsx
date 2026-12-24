@@ -2,11 +2,14 @@
 
 /**
  * 서재 목록·통합 검색 화면의 글당 1카드 컴포넌트.
- * 리더/링크 구분 배지와 원문 순서로 정렬된 일치 하이라이트 발췌({@code matches[]})를 표시한다.
+ * 리더/링크 구분 배지, 원문 순서 일치 발췌({@code matches[]}), 그리고 링크 카드의
+ * 본문 다시 가져오기({@code promote}) 승격 액션을 제공한다.
  */
 
 import Link from "next/link";
-import type { LibrarySearchItem } from "@/lib/api/types";
+import { useState } from "react";
+import { ApiError, promoteLibraryEntry } from "@/lib/api/client";
+import type { LibraryEntryItem, LibrarySearchItem } from "@/lib/api/types";
 
 function formatKstDateTime(isoString: string): string {
   const date = new Date(isoString);
@@ -24,11 +27,32 @@ function formatKstDateTime(isoString: string): string {
 
 interface LibraryCardProps {
   item: LibrarySearchItem;
+  onPromoted?: (updated: LibraryEntryItem) => void;
 }
 
-export function LibraryCard({ item }: LibraryCardProps) {
+export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
+  const [promoting, setPromoting] = useState(false);
+  const [promoteError, setPromoteError] = useState<string | null>(null);
+
   const isReader = item.entryKind === "READER" && item.articleId !== null;
   const targetArticleId = item.articleId;
+
+  const handlePromote = async () => {
+    setPromoting(true);
+    setPromoteError(null);
+    try {
+      const updated = await promoteLibraryEntry(item.entryId);
+      onPromoted?.(updated);
+    } catch (err) {
+      setPromoteError(
+        err instanceof ApiError
+          ? err.message
+          : "본문을 다시 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      );
+    } finally {
+      setPromoting(false);
+    }
+  };
 
   return (
     <article className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5">
@@ -71,6 +95,27 @@ export function LibraryCard({ item }: LibraryCardProps) {
       ) : (
         <p className="text-base font-semibold leading-snug text-[var(--ink-primary)]">{item.title}</p>
       )}
+
+      {!isReader && item.sourceUrl ? (
+        <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="truncate text-[var(--ink-muted)]">{item.sourceUrl}</span>
+            <button
+              type="button"
+              disabled={promoting}
+              onClick={() => void handlePromote()}
+              className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:border-zinc-400 disabled:opacity-50"
+            >
+              {promoting ? "가져오는 중..." : "본문 다시 가져오기"}
+            </button>
+          </div>
+          {promoteError ? (
+            <p role="alert" className="text-xs text-red-700">
+              {promoteError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {isReader && targetArticleId && item.matches.length > 0 ? (
         <ul className="space-y-2 border-t border-[var(--border-subtle)] pt-3">

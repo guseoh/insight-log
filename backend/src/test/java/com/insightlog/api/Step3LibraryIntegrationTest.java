@@ -82,7 +82,7 @@ class Step3LibraryIntegrationTest {
 
         mockMvc.perform(post("/api/v1/library/entries")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mode\":\"URL\",\"url\":\"https://example.com\"}"))
+                        .content("{\"mode\":\"SEED\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
