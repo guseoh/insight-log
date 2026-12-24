@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -24,6 +26,15 @@ public interface UserArticleStateRepository extends JpaRepository<UserArticleSta
      * @return 읽기 상태 Optional
      */
     Optional<UserArticleState> findByUserIdAndArticleId(Long userId, Long articleId);
+
+    /**
+     * 서재 목록 페이지의 마지막 읽기 위치를 N+1 없이 조립하기 위해 여러 아티클의 읽기 상태를 배치 조회한다.
+     *
+     * @param userId 사용자 ID
+     * @param articleIds 아티클 ID 목록
+     * @return 읽기 상태 목록
+     */
+    List<UserArticleState> findAllByUserIdAndArticleIdIn(Long userId, Collection<Long> articleIds);
 
     /**
      * 쓰기 직렬화를 위해 {@code user_article_states} 행에 비관적 쓰기 락({@code FOR UPDATE})을 걸어 조회한다.
