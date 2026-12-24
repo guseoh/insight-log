@@ -1,1 +1,42 @@
 @import "tailwindcss";
+
+:root {
+  --bg-paper: #fafaf8;
+  --bg-card: #ffffff;
+  --ink-primary: #18181b;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+  --border-subtle: #e4e4e7;
+  --mark-yellow: #fef08a;
+  --mark-yellow-active: #fde047;
+  --accent-ink: #1e293b;
+}
+
+html,
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+mark.insight-mark {
+  background-color: var(--mark-yellow);
+  color: inherit;
+  border-radius: 3px;
+  padding: 1px 2px;
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+mark.insight-mark:hover,
+mark.insight-mark:focus-visible {
+  background-color: var(--mark-yellow-active);
+  outline: 2px solid #ca8a04;
+  outline-offset: 1px;
+}
+
+mark.insight-mark-active {
+  background-color: var(--mark-yellow-active);
+  box-shadow: 0 0 0 2px #eab308;
+}
