@@ -1,7 +1,14 @@
 package com.insightlog.domain.article.entity;
 
 import com.insightlog.global.common.BaseTimeEntity;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -10,6 +17,10 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
+/**
+ * 사용자와 아티클 조합당 하나씩 유지되는 읽기 상태 및 마지막 읽기 위치 엔티티.
+ * 동일 사용자·글에 대한 하이라이트 동시 생성 시 비관적 행 잠금의 앵커로도 사용된다.
+ */
 @Getter
 @Entity
 @Table(name = "user_article_states")
@@ -43,6 +54,14 @@ public class UserArticleState extends BaseTimeEntity {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    /**
+     * 초기 진행 중({@link ReadingStatus#IN_PROGRESS}) 상태의 사용자 아티클 상태를 생성한다.
+     *
+     * @param userId 사용자 ID
+     * @param articleId 아티클 ID
+     * @param now 현재 시각(KST 기준)
+     * @return 초기 상태 엔티티
+     */
     public static UserArticleState createInitial(Long userId, Long articleId, LocalDateTime now) {
         UserArticleState state = new UserArticleState();
         state.userId = userId;
@@ -52,6 +71,12 @@ public class UserArticleState extends BaseTimeEntity {
         return state;
     }
 
+    /**
+     * 마지막으로 읽은 문단 위치와 최근 읽기 시각을 갱신한다.
+     *
+     * @param blockId 마지막으로 읽은 문단 블록 ID
+     * @param now 갱신 시각(KST 기준)
+     */
     public void updateReadingPosition(Long blockId, LocalDateTime now) {
         this.lastBlockId = blockId;
         this.lastReadAt = now;

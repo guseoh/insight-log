@@ -1,8 +1,16 @@
-// Highlight.java
 package com.insightlog.domain.highlight.entity;
 
 import com.insightlog.global.common.BaseTimeEntity;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -10,6 +18,10 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.domain.Persistable;
 
+/**
+ * 단일 본문 문단 내 UTF-16 오프셋 범위의 형광펜 표시와 선택적 주석을 저장하는 엔티티.
+ * DB 제약({@code version >= 1}) 및 API 초기 버전 계약을 유지하기 위해 {@link Persistable}로 신규 여부를 판별한다.
+ */
 @Getter
 @Entity
 @Table(name = "highlights")
@@ -55,6 +67,19 @@ public class Highlight extends BaseTimeEntity implements Persistable<Long> {
     @Column(name = "version", nullable = false)
     private Long version = 1L;
 
+    /**
+     * MVP 기본 색상({@link HighlightColor#YELLOW})과 초기 버전({@code 1L})으로 하이라이트를 생성한다.
+     *
+     * @param userId 사용자 ID
+     * @param articleId 아티클 ID
+     * @param blockId 본문 블록 ID
+     * @param clientKey 멱등성 보장용 클라이언트 요청 키
+     * @param startOffset 문단 내 UTF-16 시작 오프셋(포함)
+     * @param endOffset 문단 내 UTF-16 종료 오프셋(제외)
+     * @param selectedText 선택된 원문 구절
+     * @param inlineMemo 정규화된 선택적 주석(null 허용)
+     * @return 신규 하이라이트 엔티티
+     */
     public static Highlight create(
             Long userId,
             Long articleId,
@@ -79,6 +104,11 @@ public class Highlight extends BaseTimeEntity implements Persistable<Long> {
         return highlight;
     }
 
+    /**
+     * 형광펜 표시를 유지한 채 인라인 주석을 수정하거나 제거({@code null})한다.
+     *
+     * @param memo 정규화된 주석 텍스트(null 허용)
+     */
     public void updateMemo(String memo) {
         this.inlineMemo = memo;
     }
@@ -89,14 +119,3 @@ public class Highlight extends BaseTimeEntity implements Persistable<Long> {
         return this.id == null;
     }
 }
-
-/*
-    ighlight (domain/highlight/entity/) — @Version 초기값 1 함정 해결
-이 엔티티가 이번 Step 2에서 가장 중요한 JPA 내부 동작 학습 포인트입니다.
-
-함정 1 (CHECK (version >= 1) 충돌): @Version private Long version;을 null로 두면 Hibernate는 첫 persist() 시 0L로 시드합니다. 그러면 MySQL의 chk_highlights_version (version >= 1) 제약에 걸려 INSERT가 즉시 실패합니다.
-
-함정 2 (save()의 merge() 오동작): 그렇다고 private Long version = 1L;만 추가하면, Spring Data JPA의 SimpleJpaRepository.save()는 새 엔티티 판별(isNew()) 시 @Id보다 @Version을 먼저 검사해 version != null을 기존 엔티티로 오판하고 persist() 대신 merge()를 호출합니다.
-
-정답 패턴: Persistable<Long>을 구현해 isNew()를 this.id == null로 명시하면, save()가 정확히 persist()를 호출하고 Hibernate는 이미 채워진 version = 1L을 그대로 유지한 채 INSERT합니다. 이후 PATCH 수정 시 자동으로 version = 2가 되며 PRD 계약과 정확히 일치합니다.
- */

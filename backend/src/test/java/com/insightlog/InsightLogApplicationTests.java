@@ -11,10 +11,14 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/**
+ * Spring Boot 컨텍스트 기동, MySQL 스키마 검증, CORS 및 헬스 엔드포인트를 확인하는 기본 통합 테스트.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 class InsightLogApplicationTests {
@@ -41,10 +45,18 @@ class InsightLogApplicationTests {
     }
 
     @Test
-    void exposesHealthToLocalFrontend() throws Exception {
+    void exposesHealthAndOptimisticLockCorsHeadersToLocalFrontend() throws Exception {
         mockMvc.perform(get("/api/v1/health").header("Origin", "http://localhost:3000"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"))
+                .andExpect(header().string("Access-Control-Expose-Headers", "ETag"))
                 .andExpect(jsonPath("$.status").value("OK"));
+
+        mockMvc.perform(options("/api/v1/highlights/1")
+                        .header("Origin", "http://localhost:3000")
+                        .header("Access-Control-Request-Method", "PATCH")
+                        .header("Access-Control-Request-Headers", "Content-Type,If-Match"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
     }
 }
