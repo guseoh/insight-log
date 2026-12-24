@@ -9,15 +9,13 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/**
+ * JavaScript {@code Number} 정밀도 손실을 방지하기 위해 {@code Long} 식별자를
+ * JSON 문자열로 직렬화하도록 지정하는 Jackson 메타 어노테이션.
+ */
 @Target({ElementType.FIELD, ElementType.METHOD, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
 @JacksonAnnotationsInside
 @JsonSerialize(using = ToStringSerializer.class)
 public @interface Json {
 }
-
-/*
-    문자열 직렬화는 Java에서 Long으로 다루는 ID를 JSON 응답에서 "123"처럼 문자열로 내보내는 것
-    Long id: {"id":9007199254740993}
-    @Json Long id: {"id":"9007199254740993"}
- */

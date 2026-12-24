@@ -17,8 +17,13 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
+/**
+ * 큐레이션 시드 글과 사용자가 URL로 가져온 글의 메타데이터를 표현하는 아티클 엔티티.
+ * 핵심 요약, 생각 질문, 관련 자료 목록을 JSON 컬럼으로 함께 보관한다.
+ */
 @Getter
 @Entity
 @Table(name = "articles")
@@ -33,7 +38,7 @@ public class Article extends BaseTimeEntity {
     private String title;
 
     @Column(name = "subtitle", length = 300)
-    private String subTitle;
+    private String subtitle;
 
     @Column(name = "default_category_name", length = 50, nullable = false)
     private String defaultCategoryName;
@@ -45,6 +50,7 @@ public class Article extends BaseTimeEntity {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "status", length = 20, nullable = false)
     private ArticleStatus status;
 
     @Column(name = "publish_date", unique = true)
@@ -65,6 +71,13 @@ public class Article extends BaseTimeEntity {
     @Column(name = "related_resources_json", columnDefinition = "json", nullable = false)
     private List<RelatedResource> relatedResources = new ArrayList<>();
 
+    /**
+     * 사용자가 외부 URL 등에서 가져온 커스텀 아티클을 발행 상태로 생성한다.
+     *
+     * @param title 아티클 제목
+     * @param estimatedReadMinutes 예상 읽기 시간(분, 최소 1분)
+     * @return 생성된 커스텀 아티클 엔티티
+     */
     public static Article createUserCustom(String title, int estimatedReadMinutes) {
         Article article = new Article();
         article.title = title;
@@ -75,10 +88,25 @@ public class Article extends BaseTimeEntity {
         article.estimatedReadMinutes = Math.max(1, estimatedReadMinutes);
         return article;
     }
+
+    /**
+     * 아티클이 현재 독자에게 노출 가능한 발행 상태인지 반환한다.
+     *
+     * @return {@link ArticleStatus#PUBLISHED}이면 {@code true}
+     */
+    public boolean isPublished() {
+        return this.status == ArticleStatus.PUBLISHED;
+    }
+
+    public List<String> getKeyTakeaways() {
+        return Collections.unmodifiableList(keyTakeaways);
+    }
+
+    public List<String> getReflectionPrompts() {
+        return Collections.unmodifiableList(reflectionPrompts);
+    }
+
+    public List<RelatedResource> getRelatedResources() {
+        return Collections.unmodifiableList(relatedResources);
+    }
 }
-
-
-/*
-    @JdbcTypeCode
-    - Hibernate가 엔티티 필드를 DB에 저장하고 읽을 때 사용할 JDBC 타입을 지정하는 타입이다.
- */

@@ -1,0 +1,176 @@
+/**
+ * InsightLog 백엔드 REST API 호출과 통일 에러 파싱, {@code ETag}/{@code If-Match} 처리를 담당하는 클라이언트 모듈.
+ */
+
+import type {
+  ApiErrorBody,
+  ArticleDetailResponse,
+  CreateHighlightRequest,
+  HighlightItem,
+  HighlightMutationResponse,
+  HomeResponse,
+  ReadingPositionResponse,
+} from "./types";
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+
+/**
+ * 백엔드 표준 에러 응답({@code code}, {@code message}, {@code details}, {@code retryable}) 또는
+ * 네트워크 장애를 구조화해 표현하는 API 예외 클래스.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: Record<string, unknown>;
+  readonly retryable: boolean;
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body.code;
+    this.details = body.details;
+    this.retryable = body.retryable;
+  }
+}
+
+async function requestJson<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ data: T; response: Response }> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(init.headers ?? {}),
+      },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, {
+      code: "NETWORK_ERROR",
+      message: "서버에 연결하지 못했습니다. 네트워크 상태와 백엔드 실행 여부를 확인해 주세요.",
+      details: {},
+      retryable: true,
+    });
+  }
+
+  if (!response.ok) {
+    let errorBody: ApiErrorBody = {
+      code: "INTERNAL_ERROR",
+      message: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      details: {},
+      retryable: response.status >= 500,
+    };
+    try {
+      const parsed = (await response.json()) as Partial<ApiErrorBody>;
+      if (parsed && typeof parsed.code === "string" && typeof parsed.message === "string") {
+        errorBody = {
+          code: parsed.code,
+          message: parsed.message,
+          details: parsed.details && typeof parsed.details === "object" ? parsed.details : {},
+          retryable: Boolean(parsed.retryable),
+        };
+      }
+    } catch {
+      // JSON 파싱 실패 시 기본 오류 메시지를 유지한다.
+    }
+    throw new ApiError(response.status, errorBody);
+  }
+
+  if (response.status === 204) {
+    return { data: undefined as T, response };
+  }
+
+  const data = (await response.json()) as T;
+  return { data, response };
+}
+
+/**
+ * 홈 화면 대표 칼럼, 이어 읽기, 최근 표시 목록을 조회한다.
+ */
+export async function fetchHome(): Promise<HomeResponse> {
+  const { data } = await requestJson<HomeResponse>("/api/v1/home", { method: "GET" });
+  return data;
+}
+
+/**
+ * 리더 화면용 발행 아티클 원문과 사용자 읽기 상태·하이라이트를 조회한다.
+ */
+export async function fetchArticleDetail(articleId: string): Promise<ArticleDetailResponse> {
+  const { data } = await requestJson<ArticleDetailResponse>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}`,
+    { method: "GET" },
+  );
+  return data;
+}
+
+/**
+ * 사용자의 마지막 읽기 문단 위치를 저장한다.
+ */
+export async function updateReadingPosition(
+  articleId: string,
+  blockId: string,
+): Promise<ReadingPositionResponse> {
+  const { data } = await requestJson<ReadingPositionResponse>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}/reading-position`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ blockId }),
+    },
+  );
+  return data;
+}
+
+/**
+ * 단일 문단 UTF-16 오프셋 하이라이트를 생성하거나 동일 {@code clientKey} 요청을 멱등 반환한다.
+ */
+export async function createHighlight(
+  articleId: string,
+  payload: CreateHighlightRequest,
+): Promise<HighlightMutationResponse> {
+  const { data, response } = await requestJson<HighlightItem & { articleId: string }>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}/highlights`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+  return { ...data, etag: response.headers.get("ETag") };
+}
+
+/**
+ * {@code If-Match} 버전 검증과 함께 하이라이트 주석을 수정하거나 제거({@code null})한다.
+ */
+export async function updateHighlightMemo(
+  highlightId: string,
+  version: number,
+  inlineMemo: string | null,
+): Promise<HighlightMutationResponse> {
+  const { data, response } = await requestJson<HighlightItem & { articleId: string }>(
+    `/api/v1/highlights/${encodeURIComponent(highlightId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "If-Match": `"${version}"`,
+      },
+      body: JSON.stringify({ inlineMemo }),
+    },
+  );
+  return { ...data, etag: response.headers.get("ETag") };
+}
+
+/**
+ * 선택적 {@code If-Match} 버전 검증과 함께 하이라이트 전체를 삭제한다.
+ */
+export async function deleteHighlight(highlightId: string, version: number): Promise<void> {
+  await requestJson<void>(`/api/v1/highlights/${encodeURIComponent(highlightId)}`, {
+    method: "DELETE",
+    headers: {
+      "If-Match": `"${version}"`,
+    },
+  });
+}

@@ -2,7 +2,7 @@
 
 - **저장소:** https://github.com/guseoh/insight-log
 - **문서 버전:** v0.2.1 (원문 읽기와 문장 주석 MVP 확정 및 스키마 보완 반영)
-- **최종 업데이트:** 2026-12-05
+- **최종 업데이트:** 2026-12-25
 - **프로젝트 성격:** 개인 로컬 교양 독서·문장 주석·재방문 아카이브 (로컬 웹 우선, 추후 배포 확장 가능 구조)
 
 ---
@@ -34,6 +34,8 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | **서재 커서 정렬 & 검색** | **library_entries.last_activity_at 역정규화 + (user_id, last_activity_at DESC, id DESC) 인덱스 + 2-쿼리 검색** | 테이블 간 COALESCE 정렬의 Filesort 제거, EXISTS 1차 커서 페이징 + 2차 일치 하이라이트 배치 조회로 글당 1카드 페이징 보장 |
 | **URL 정규화 & 한국어 추출** | **normalized_url + SHA-256 url_key_hash(UNIQUE) + 네이버 블로그 모바일/iframe 1회 추적(SSRF 재검사)** | InnoDB 인덱스 키 길이 제한(3072B) 회피, utm_* 제거·끝 슬래시 통일로 중복 방지, 네이버 블로그 iframe 본문 누락 대응 |
 | **API 공통 계약** | **JSON 식별자 문자열 직렬화(ToStringSerializer), ISO 8601 타임존 시각, 통일 에러 포맷(code/message/details/retryable)** | JS Number 정밀도 손실 예방 및 프론트엔드의 code 기반 일관된 장애 복구 분기 |
+| **대규모 트래픽·데이터 시스템 디자인** | **현재 스택(MySQL 8.0) 유지 + CQRS-lite(Query/Command 분리) + Port/Adapter 확장 경계** | 로컬 실행 단순성은 유지하면서 향후 Redis(캐시·분산 락·Write-Back), Read Replica, Outbox/비동기 큐, OpenSearch로 비즈니스 로직 변경 없이 교체 가능 ([SYSTEM_DESIGN.md](SYSTEM_DESIGN.md)) |
+| **코드 품질 · 문서화 규율** | **OOP/SOLID 준수 + 모든 클래스 상단 역할/목적 주석(Javadoc/JSDoc) 필수 + 코드 내 학습 주석 제거** | 전체 단계 완료 후 코드 검토 가독성 극대화 및 학습 노트는 `docs/학습/` 단일 관리 |
 
 ---
 
@@ -67,21 +69,30 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 
     insight-log/
     ├── .gitignore
-    ├── README.md
+    ├── AGENTS.md
     ├── docker-compose.yml
     ├── docs/
-    │   └── DECISIONS_AND_PROGRESS.md
+    │   ├── PRD.md
+    │   ├── API_SPEC.md
+    │   ├── SYSTEM_DESIGN.md
+    │   ├── HARNESS.md
+    │   ├── ERD.md
+    │   ├── ERD.svg
+    │   ├── DECISIONS_AND_PROGRESS.md
+    │   └── 학습/
+    │       ├── Highlight-JPA-Persistence.md
+    │       └── JdbcTypeCode.md
     ├── docker/
     │   └── mysql/
     │       └── init/
     │           ├── 01_schema.sql
     │           └── 02_seed.sql
-    ├── backend/          # Java 21, Spring Boot 3.x, JPA, QueryDSL, p6spy
-    └── frontend/         # Next.js App Router, TypeScript, Tailwind CSS
+    ├── backend/          # Java 21, Spring Boot 3.5, JPA, QueryDSL, p6spy
+    └── frontend/         # Next.js 16.5 App Router, TypeScript, Tailwind CSS 4
 
 - **커밋 컨벤션:** type(scope): 한글 요약 (type: feat/fix/refactor/test/chore/docs/style, scope: infra/backend/frontend/root)
 - **DB 초기화 명령어:** docker compose down -v && docker compose up -d
-- **협업 원칙:** 초기 스캐폴딩과 Step 1 SQL·문서는 에이전트가 구성하고, Step 2 이후 도메인 엔티티·동시성·쿼리·핵심 로직은 사용자가 직접 구현하며 학습한다.
+- **협업 원칙:** 에이전트가 [PRD](PRD.md), [API 명세서](API_SPEC.md), [하네스 규칙](HARNESS.md), [AGENTS.md](../AGENTS.md) 규칙에 따라 Step 2~5의 구현과 검증 게이트를 주도하며, 스키마(DDL)·외부 의존성·핵심 API 계약 변경이 필요할 때 사용자와 합의한다.
 
 ---
 
@@ -91,7 +102,7 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | :--- | :--- | :--- | :--- |
 | **Step 0. 기획 & 설계** | v0.2 원문 읽기·문장 주석 피벗 및 v0.2.1 보완 스펙 확정 | **완료** | 관련 자료, GET 순수성, 락 대상, 커서 인덱스, 네이버·SSRF 보완 |
 | **Step 1. 기반 & DB 구축** | 모노레포 Git, Docker MySQL 8.0, Spring Boot/Next.js 스캐폴딩, v0.2.1 DDL(9테이블) 및 시드 적용 | **완료** | CHECK 제약, UTF-16 샘플 오프셋, EXPLAIN 커서 인덱스 검증 |
-| **Step 2. 시드 리더 & 주석 저장** | 도메인 패키지, CurrentUserProvider, JPA 엔티티(validate), GET /home, GET /articles/{id}, PUT reading-position, POST/PATCH/DELETE highlights, 홈·리더·주석 UI | **예정 (다음 단계)** | @Version(If-Match 412/428), clientKey 멱등성, user_article_states 행 잠금, UTF-16 서로게이트 검증 |
-| **Step 3. 서재 검색 & 재방문** | POST/GET /library/entries(seed, 커서 페이징, 2-쿼리 통합 검색), 서재 UI, 원문 구절 점프 및 위치 유실 폴백 | **예정** | QueryDSL EXISTS 1차 페이징 + 2차 배치 매칭, 커서 정합성, EXPLAIN 검증 |
+| **Step 2. 시드 리더 & 주석 저장** | 도메인 패키지, CurrentUserProvider, JPA 엔티티(validate), GET /home, GET /articles/{id}, PUT reading-position, POST/PATCH/DELETE highlights, 홈·리더·주석 UI | **완료** | 백엔드 17/17 테스트(단위·통합·멀티스레드 InnoDB 동시성·EXPLAIN), 프론트엔드 lint/tsc/build(Next.js 16.5 cacheComponents) 통과 |
+| **Step 3. 서재 검색 & 재방문** | POST/GET /library/entries(seed, 커서 페이징, 2-쿼리 통합 검색), 서재 UI, 원문 구절 점프 및 위치 유실 폴백 | **예정 (다음 단계)** | QueryDSL EXISTS 1차 페이징 + 2차 배치 매칭, 커서 정합성, EXPLAIN 검증 |
 | **Step 4. URL 가져오기 & 링크 카드** | URL 정규화·SHA-256 해시, 공개 주소/리디렉션 SSRF 방어, 2MiB/10초 제한 추출, 네이버 블로그 전처리, LINK→READER 승격 | **예정** | 스트림 크기 제한, HTML Sanitization, 동시 URL 등록 중복 방지 |
 | **Step 5. 마감 & 1주 실사용 검증** | 360px 반응형·키보드 문단 구절 선택 접근성, 장애 복구 UI(입력 유지·412 충돌 안내), 1주 사용 후 캘린더·요약·LLM 도입 판단 | **예정** | 7개 출시 검증 과제 E2E 통과 |

@@ -18,6 +18,10 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+/**
+ * 아티클 본문을 구성하는 불변 문단 블록 엔티티.
+ * 발행·저장 이후 본문을 변경하지 않아 하이라이트의 UTF-16 오프셋 정합성을 보장한다.
+ */
 @Getter
 @Entity
 @Table(name = "article_blocks")
@@ -44,6 +48,15 @@ public class ArticleBlock extends BaseCreatedEntity {
     @Column(name = "content_text", columnDefinition = "TEXT", nullable = false)
     private String contentText;
 
+    /**
+     * 지정된 아티클에 속하는 새 본문 블록을 생성한다.
+     *
+     * @param article 소속 아티클
+     * @param blockOrder 글 내 문단 순서(0 이상)
+     * @param blockType 문단 블록 유형
+     * @param contentText UTF-16 오프셋 기준 본문 텍스트
+     * @return 생성된 본문 블록 엔티티
+     */
     public static ArticleBlock create(Article article, int blockOrder, BlockType blockType, String contentText) {
         ArticleBlock block = new ArticleBlock();
         block.article = article;
@@ -52,5 +65,4 @@ public class ArticleBlock extends BaseCreatedEntity {
         block.contentText = contentText;
         return block;
     }
-
 }
