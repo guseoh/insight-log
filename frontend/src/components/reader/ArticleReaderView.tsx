@@ -490,6 +490,22 @@ export function ArticleReaderView() {
               {detail.article.subtitle}
             </p>
           ) : null}
+          {detail.libraryEntry?.sourceUrl ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-muted)]">
+              {detail.libraryEntry.sourceAuthor ? <span>{detail.libraryEntry.sourceAuthor}</span> : null}
+              {detail.libraryEntry.sourcePublishedAt ? (
+                <span>{detail.libraryEntry.sourcePublishedAt}</span>
+              ) : null}
+              <a
+                href={detail.libraryEntry.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-zinc-300 underline-offset-4 hover:text-[var(--ink-primary)] hover:decoration-zinc-700"
+              >
+                원문 보기 ↗
+              </a>
+            </div>
+          ) : null}
           <p className="pt-1 text-xs text-[var(--ink-muted)]">
             문단 안에서 텍스트를 드래그하거나 문단 오른쪽의 “키보드로 구절 선택”으로 형광펜과 주석을 남길 수 있습니다.
           </p>

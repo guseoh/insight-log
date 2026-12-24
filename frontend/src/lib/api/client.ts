@@ -10,6 +10,7 @@ import type {
   HighlightItem,
   HighlightMutationResponse,
   HomeResponse,
+  LibraryEntryItem,
   LibraryEntryKindFilter,
   LibrarySearchResponse,
   ReadingPositionResponse,
@@ -209,6 +210,46 @@ export async function fetchLibraryEntries(params: {
   const { data } = await requestJson<LibrarySearchResponse>(
     `/api/v1/library/entries${query ? `?${query}` : ""}`,
     { method: "GET" },
+  );
+  return data;
+}
+
+/**
+ * 공개 HTTP(S) URL 본문을 추출해 리더 서재 항목으로 저장한다({@code mode: "URL"}).
+ */
+export async function importUrlLibraryEntry(url: string): Promise<CreateLibraryEntryResponse> {
+  const { data } = await requestJson<CreateLibraryEntryResponse>("/api/v1/library/entries", {
+    method: "POST",
+    body: JSON.stringify({ mode: "URL", url }),
+  });
+  return data;
+}
+
+/**
+ * 본문 추출 없이 URL을 링크 전용 카드로 저장한다({@code mode: "LINK"}).
+ */
+export async function saveLinkLibraryEntry(
+  url: string,
+  title?: string,
+): Promise<CreateLibraryEntryResponse> {
+  const { data } = await requestJson<CreateLibraryEntryResponse>("/api/v1/library/entries", {
+    method: "POST",
+    body: JSON.stringify({
+      mode: "LINK",
+      url,
+      ...(title && title.trim().length > 0 ? { title: title.trim() } : {}),
+    }),
+  });
+  return data;
+}
+
+/**
+ * 기존 링크 카드의 본문을 재추출해 동일 {@code entryId}로 리더 항목에 승격한다.
+ */
+export async function promoteLibraryEntry(entryId: string): Promise<LibraryEntryItem> {
+  const { data } = await requestJson<LibraryEntryItem>(
+    `/api/v1/library/entries/${encodeURIComponent(entryId)}/promote`,
+    { method: "POST" },
   );
   return data;
 }

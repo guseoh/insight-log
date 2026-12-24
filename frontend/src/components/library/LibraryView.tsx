@@ -8,8 +8,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, fetchLibraryEntries } from "@/lib/api/client";
-import type { LibraryEntryKindFilter, LibrarySearchItem } from "@/lib/api/types";
+import type { LibraryEntryItem, LibraryEntryKindFilter, LibrarySearchItem } from "@/lib/api/types";
 import { LibraryCard } from "./LibraryCard";
+import { UrlImportForm } from "./UrlImportForm";
 
 const KIND_TABS: Array<{ value: LibraryEntryKindFilter; label: string }> = [
   { value: "ALL", label: "전체" },
@@ -167,6 +168,8 @@ export function LibraryView() {
         </p>
       </header>
 
+      <UrlImportForm onSuccess={() => void runSearch(kind, submittedQuery)} />
+
       <form onSubmit={handleSubmit} role="search" className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <label htmlFor="library-search-input" className="sr-only">
@@ -262,7 +265,19 @@ export function LibraryView() {
       ) : (
         <div className="space-y-4">
           {items.map((item) => (
-            <LibraryCard key={item.entryId} item={item} />
+            <LibraryCard
+              key={item.entryId}
+              item={item}
+              onPromoted={(updated: LibraryEntryItem) => {
+                setItems((prev) =>
+                  prev.map((current) =>
+                    current.entryId === updated.entryId
+                      ? { ...updated, matchedInTitle: current.matchedInTitle, matches: current.matches }
+                      : current,
+                  ),
+                );
+              }}
+            />
           ))}
 
           {hasNext ? (
