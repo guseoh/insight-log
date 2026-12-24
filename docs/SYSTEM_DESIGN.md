@@ -274,12 +274,21 @@ sequenceDiagram
 
 ## 4. Step 3 ~ 4 시스템 디자인 확장 프리뷰
 
-### 4.1 Step 3 — 서재 커서 페이징 & 검색 진화 3단계
-- **Keyset Cursor 페이징:** `OFFSET` 대신 `(last_activity_at, id)` 커서와 `idx_library_entries_user_activity`를 사용해 페이지 깊이와 무관하게 일정한 성능을 유지한다.
-- **통합 검색 진화 로드맵:**
-  - **Phase 1 (MVP):** QueryDSL 2-쿼리 패턴 (`EXISTS` 1차 커서 페이징 + 2차 일치 하이라이트 배치 조회).
-  - **Phase 2 (중규모):** 한국어 형태소/토큰 대응을 위한 MySQL `ngram` FULLTEXT 인덱스 도입(별도 스키마 검토).
-  - **Phase 3 (대규모):** `highlights`/`library_entries` 변경 이벤트를 Transactional Outbox 또는 CDC(Debezium)로 OpenSearch/Elasticsearch에 비동기 색인.
+### 4.1 Step 3 — 서재 커서 페이징 & 2-쿼리 통합 검색 상세 설계
+- **Keyset Cursor 코덱 (`LibraryCursorCodec`):**
+  - 패딩 없는 Base64URL JSON `{"lastActivityAt":"...+09:00","id":"12"}`로 `DATETIME(6)` 마이크로초 정밀도와 KST 오프셋을 보존한다.
+  - `OFFSET` 대신 `(last_activity_at, id)` Keyset 조건으로 `idx_library_entries_user_activity` / `idx_library_entries_user_kind_activity` 인덱스를 타 깊은 페이지에서도 Filesort 없이 일정한 성능을 유지한다.
+- **검색 확장 경계 (`LibrarySearchPort`):**
+  - MVP: `QueryDslLibrarySearchAdapter` (2-쿼리 패턴 + LIKE 특수문자 `!`, `%`, `_` 이스케이프)
+  - Phase 2 (중규모): 한국어 형태소/토큰 대응을 위한 MySQL `ngram` FULLTEXT 인덱스 도입(별도 스키마 검토)
+  - Phase 3 (대규모): `highlights`/`library_entries` 변경 이벤트를 Transactional Outbox 또는 CDC(Debezium)로 OpenSearch/Elasticsearch에 비동기 색인
+- **2-쿼리 + 배치 조립 실행 흐름 (N+1 = 0, ≤ 5쿼리):**
+  1. **Query 1 (1차 커서 페이징):** `library_entries` 기준 `kind` 필터 + Keyset 커서 + 검색어 존재 시 `title LIKE OR EXISTS (SELECT 1 FROM highlights ...)`로 `size + 1`건을 조회해 글당 1카드를 보장한다.
+  2. **Query 2 (2차 배치 매칭 조회):** 페이지 내 `articleId` 목록에 대해 `highlights` JOIN `article_blocks`를 1회 실행해 `block_order ASC, start_offset ASC` 순서로 `matches[]`를 조립한다.
+  3. **메타데이터 배치 조립:** `articles`, `user_article_states`, `highlights GROUP BY article_id COUNT`를 각각 1회 배치 조회한다.
+- **시드 서재 연결 (`POST /api/v1/library/entries`, `mode: SEED`):**
+  - `ArticleHighlightLockPort` + `@Transactional(isolation = Isolation.READ_COMMITTED)`로 동시 중복 요청 시 데드락·500 없이 `[201, 200]` 멱등 응답을 보장한다.
+  - 저장 시각은 MySQL `DATETIME(6)` 정밀도와 일치시키기 위해 `truncatedTo(ChronoUnit.MICROS)`로 정규화한다.
 
 ### 4.2 Step 4 — URL 가져오기 외부 I/O 격리 & 비동기 확장
 - **트랜잭션 경계 분리 (필수):** 외부 HTTP Fetch(최대 10초), 리디렉션 추적, HTML Sanitization은 **절대 `@Transactional` 내부에서 실행하지 않는다.** (`Fetch/Extract/Sanitize` 무트랜잭션 → `Persist` 단기 트랜잭션)
