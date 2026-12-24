@@ -84,6 +84,45 @@ public class LibraryEntry extends BaseTimeEntity {
     }
 
     /**
+     * 외부 URL에서 본문을 추출한 아티클을 URL 메타데이터와 함께 리더 서재 항목으로 생성한다.
+     *
+     * @param userId 사용자 ID
+     * @param articleId 생성된 아티클 ID
+     * @param sourceUrl 원본 URL
+     * @param normalizedUrl 정규화된 URL
+     * @param urlKeyHash 중복 검사용 SHA-256 해시
+     * @param title 추출된 글 제목
+     * @param sourceAuthor 원본 작성자
+     * @param sourcePublishedAt 원본 발행일 문자열
+     * @param now 활동 시각(KST 기준)
+     * @return 신규 리더 서재 항목
+     */
+    public static LibraryEntry createReaderFromUrl(
+            Long userId,
+            Long articleId,
+            String sourceUrl,
+            String normalizedUrl,
+            String urlKeyHash,
+            String title,
+            String sourceAuthor,
+            String sourcePublishedAt,
+            LocalDateTime now
+    ) {
+        LibraryEntry entry = new LibraryEntry();
+        entry.userId = userId;
+        entry.articleId = articleId;
+        entry.entryKind = EntryKind.READER;
+        entry.sourceUrl = sourceUrl;
+        entry.normalizedUrl = normalizedUrl;
+        entry.urlKeyHash = urlKeyHash;
+        entry.title = title;
+        entry.sourceAuthor = sourceAuthor;
+        entry.sourcePublishedAt = sourcePublishedAt;
+        entry.lastActivityAt = now;
+        return entry;
+    }
+
+    /**
      * 본문 추출이 완료되지 않은 외부 URL을 링크 카드 서재 항목으로 생성한다.
      *
      * @param userId 사용자 ID
