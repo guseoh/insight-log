@@ -290,12 +290,20 @@ sequenceDiagram
   - `ArticleHighlightLockPort` + `@Transactional(isolation = Isolation.READ_COMMITTED)`로 동시 중복 요청 시 데드락·500 없이 `[201, 200]` 멱등 응답을 보장한다.
   - 저장 시각은 MySQL `DATETIME(6)` 정밀도와 일치시키기 위해 `truncatedTo(ChronoUnit.MICROS)`로 정규화한다.
 
-### 4.2 Step 4 — URL 가져오기 외부 I/O 격리 & 비동기 확장
-- **트랜잭션 경계 분리 (필수):** 외부 HTTP Fetch(최대 10초), 리디렉션 추적, HTML Sanitization은 **절대 `@Transactional` 내부에서 실행하지 않는다.** (`Fetch/Extract/Sanitize` 무트랜잭션 → `Persist` 단기 트랜잭션)
-- **확장 경계(Port 후보):**
-  - `RateLimiterPort`: In-Memory 토큰 버킷 → Redis Sliding Window (남용 방지)
-  - `UrlImportConcurrencyLimiter` (Bulkhead): 외부 수집 동시 실행 수 상한으로 WAS 스레드 고갈 방지
-  - `UrlImportQueuePort`: 동기 실행 → 작업 큐/워커 비동기 처리 (`202 Accepted` + 상태 조회로 확장 가능)
+### 4.2 Step 4 — URL 가져오기 외부 I/O 격리 & 보안 설계 (구현 완료)
+- **트랜잭션 경계 분리 (필수):**
+  - `UrlImportOrchestrator`에는 **`@Transactional`을 절대 두지 않는다.**
+  - `Fetch` → `Extract/Sanitize`를 무트랜잭션 구간에서 수행하고, 저장 시점에만 `LibraryEntryPersistenceService`의 단기 트랜잭션(`READ_COMMITTED`)을 열어 HikariCP 커넥션 풀 고갈을 원천 차단한다.
+- **SSRF & 수집 안전장치 (`SsrfAddressValidator` · `SafeHttpUrlDocumentFetcher`):**
+  - `UrlNormalizer`: `http`/`https` 외 스킴 및 userInfo 거부, 추적 파라미터(`utm_*`, `fbclid`, `gclid` 등) 제거, SHA-256 `url_key_hash` 중복 방지.
+  - `SsrfAddressValidator`: `DnsResolverPort`로 해석된 **모든 IP**에 대해 루프백·사설·링크로컬/메타데이터(`169.254.169.254`)·CGNAT·멀티캐스트·IPv4-mapped IPv6 차단.
+  - 리디렉션(최대 5홉) 매 홉 및 네이버 블로그 `mainFrame`/`PostView` iframe **1회 추적** 시 SSRF 재검사 + 남은 총 데드라인(10초) + 스트림 2MiB 상한 적용.
+  - `HtmlArticleExtractor`: `script`/`style`/`iframe`/`nav`/`footer` 제거 및 `Safelist.none()` Sanitization으로 순수 텍스트 불변 블록 생성.
+- **동시성·남용 방지 확장 경계:**
+  - `UrlImportRateLimiterPort`: `InMemoryUrlImportRateLimiterAdapter`(분당 30회 슬라이딩 윈도우) → 추후 Redis Sliding Window 교체.
+  - `UrlImportConcurrencyLimiter` (Bulkhead): 세마포어 기반 최대 8건 동시 수집으로 WAS 스레드 고갈 방지.
+  - `LINK` → `READER` 승격: `findByIdAndUserIdForUpdate` 비관적 잠금으로 동일 `entryId` 유지 및 중복 승격(`409`) 방지.
+  - 추후 동기 실행을 작업 큐/워커(`UrlImportQueuePort`, `202 Accepted` + 상태 조회)로 확장 가능.
 
 ---
 

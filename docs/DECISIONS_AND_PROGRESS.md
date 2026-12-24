@@ -104,5 +104,5 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | **Step 1. 기반 & DB 구축** | 모노레포 Git, Docker MySQL 8.0, Spring Boot/Next.js 스캐폴딩, v0.2.1 DDL(9테이블) 및 시드 적용 | **완료** | CHECK 제약, UTF-16 샘플 오프셋, EXPLAIN 커서 인덱스 검증 |
 | **Step 2. 시드 리더 & 주석 저장** | 도메인 패키지, CurrentUserProvider, JPA 엔티티(validate), GET /home, GET /articles/{id}, PUT reading-position, POST/PATCH/DELETE highlights, 홈·리더·주석 UI | **완료** | 백엔드 17/17 테스트(단위·통합·멀티스레드 InnoDB 동시성·EXPLAIN), 프론트엔드 lint/tsc/build(Next.js 16.5 cacheComponents) 통과 |
 | **Step 3. 서재 검색 & 재방문** | POST/GET /library/entries(seed, 커서 페이징, 2-쿼리 통합 검색), 서재 UI, 원문 구절 점프 및 위치 유실 폴백 | **완료** | 백엔드 24/24 테스트(커서 코덱·동시성 `[201,200]`·2-쿼리 글당 1카드/원문 순서·`EXPLAIN` 무 Filesort), 프론트엔드 lint/tsc/build(`/library`) 통과 |
-| **Step 4. URL 가져오기 & 링크 카드** | URL 정규화·SHA-256 해시, 공개 주소/리디렉션 SSRF 방어, 2MiB/10초 제한 추출, 네이버 블로그 전처리, LINK→READER 승격 | **예정 (다음 단계)** | 스트림 크기 제한, HTML Sanitization, 동시 URL 등록 중복 방지 |
-| **Step 5. 마감 & 1주 실사용 검증** | 360px 반응형·키보드 문단 구절 선택 접근성, 장애 복구 UI(입력 유지·412 충돌 안내), 1주 사용 후 캘린더·요약·LLM 도입 판단 | **예정** | 7개 출시 검증 과제 E2E 통과 |
+| **Step 4. URL 가져오기 & 링크 카드** | URL 정규화·SHA-256 해시, 공개 주소/리디렉션 SSRF 방어, 2MiB/10초 제한 추출, 네이버 블로그 전처리, LINK→READER 승격 | **완료** | 백엔드 54/54 테스트(SSRF/리디렉션/2MiB/타임아웃/네이버 1회 iframe/비-트랜잭션 수집/동일 `entryId` 승격), 프론트엔드 lint/tsc/build 통과 |
+| **Step 5. 마감 & 1주 실사용 검증** | 360px 반응형·키보드 문단 구절 선택 접근성, 장애 복구 UI(입력 유지·412 충돌 안내), 1주 사용 후 캘린더·요약·LLM 도입 판단 | **예정 (다음 단계)** | 7개 출시 검증 과제 E2E 통과 |
