@@ -105,7 +105,7 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://blog.naver.com/... 또는 기사 주소"
-          className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-2 text-sm text-[var(--ink-primary)] focus:border-zinc-500 focus:outline-none"
+          className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-2 text-sm text-[var(--ink-primary)] focus:border-zinc-500 focus:outline-none"
         />
         <button
           type="submit"

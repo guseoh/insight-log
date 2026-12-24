@@ -79,7 +79,7 @@ export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
       {isReader && targetArticleId ? (
         <Link
           href={`/articles/${targetArticleId}`}
-          className="block text-base font-semibold leading-snug text-[var(--ink-primary)] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
+          className="block break-words text-base font-semibold leading-snug text-[var(--ink-primary)] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
         >
           {item.title}
         </Link>
@@ -88,18 +88,18 @@ export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
           href={item.sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="block text-base font-semibold leading-snug text-[var(--ink-primary)] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
+          className="block break-words text-base font-semibold leading-snug text-[var(--ink-primary)] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-700"
         >
           {item.title} ↗
         </a>
       ) : (
-        <p className="text-base font-semibold leading-snug text-[var(--ink-primary)]">{item.title}</p>
+        <p className="break-words text-base font-semibold leading-snug text-[var(--ink-primary)]">{item.title}</p>
       )}
 
       {!isReader && item.sourceUrl ? (
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="truncate text-[var(--ink-muted)]">{item.sourceUrl}</span>
+            <span className="min-w-0 break-all text-[var(--ink-muted)]">{item.sourceUrl}</span>
             <button
               type="button"
               disabled={promoting}

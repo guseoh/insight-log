@@ -49,18 +49,26 @@ export function BlockRenderer({
     setKeyboardOpen(true);
   };
 
-  const adjustStart = (delta: -1 | 1) => {
+  const adjustStart = (delta: -1 | 1, steps = 1) => {
     setRangeStart((prev) => {
-      const next = stepUtf16Boundary(block.contentText, prev, delta);
-      if (next >= rangeEnd) return prev;
+      let next = prev;
+      for (let i = 0; i < steps; i += 1) {
+        const candidate = stepUtf16Boundary(block.contentText, next, delta);
+        if (candidate >= rangeEnd) return next;
+        next = candidate;
+      }
       return next;
     });
   };
 
-  const adjustEnd = (delta: -1 | 1) => {
+  const adjustEnd = (delta: -1 | 1, steps = 1) => {
     setRangeEnd((prev) => {
-      const next = stepUtf16Boundary(block.contentText, prev, delta);
-      if (next <= rangeStart) return prev;
+      let next = prev;
+      for (let i = 0; i < steps; i += 1) {
+        const candidate = stepUtf16Boundary(block.contentText, next, delta);
+        if (candidate <= rangeStart) return next;
+        next = candidate;
+      }
       return next;
     });
   };
@@ -134,7 +142,7 @@ export function BlockRenderer({
         <button
           type="button"
           onClick={() => (keyboardOpen ? setKeyboardOpen(false) : openKeyboardSelector())}
-          className="rounded px-1.5 py-0.5 text-[11px] text-[var(--ink-muted)] opacity-0 transition-opacity hover:bg-zinc-100 hover:text-[var(--ink-primary)] focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+          className="rounded px-1.5 py-0.5 text-[11px] text-[var(--ink-muted)] opacity-75 transition-opacity hover:bg-zinc-100 hover:text-[var(--ink-primary)] focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
         >
           {keyboardOpen ? "키보드 선택 닫기" : "키보드로 구절 선택"}
         </button>
@@ -143,15 +151,20 @@ export function BlockRenderer({
       {keyboardOpen ? (
         <div
           aria-label="키보드 문단 구절 선택"
-          className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 text-xs"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setKeyboardOpen(false);
+            }
+          }}
+          className="min-w-0 space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 text-xs"
         >
-          <p className="leading-relaxed text-[var(--ink-primary)]">
+          <p className="break-words leading-relaxed text-[var(--ink-primary)]">
             선택 미리보기:{" "}
             <span className="rounded bg-[var(--mark-yellow)] px-1 py-0.5 font-medium">
               {previewText}
             </span>
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="text-[var(--ink-muted)]">시작:</span>
             <button
               type="button"
@@ -167,7 +180,14 @@ export function BlockRenderer({
             >
               다음 →
             </button>
-            <span className="ml-2 text-[var(--ink-muted)]">끝:</span>
+            <button
+              type="button"
+              onClick={() => adjustStart(1, 5)}
+              className="rounded border border-[var(--border-subtle)] px-2 py-1 hover:bg-zinc-50"
+            >
+              +5자
+            </button>
+            <span className="ml-1 text-[var(--ink-muted)] sm:ml-2">끝:</span>
             <button
               type="button"
               onClick={() => adjustEnd(-1)}
@@ -181,6 +201,13 @@ export function BlockRenderer({
               className="rounded border border-[var(--border-subtle)] px-2 py-1 hover:bg-zinc-50"
             >
               늘리기 →
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustEnd(1, 5)}
+              className="rounded border border-[var(--border-subtle)] px-2 py-1 hover:bg-zinc-50"
+            >
+              +5자
             </button>
             <button
               type="button"
