@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   createHighlight,
+  createSeedLibraryEntry,
   deleteHighlight,
   fetchArticleDetail,
   updateHighlightMemo,
@@ -34,6 +35,7 @@ export function ArticleReaderView() {
   const searchParams = useSearchParams();
   const articleId = params.articleId;
   const targetHighlightId = searchParams.get("highlightId");
+  const fallbackQuote = searchParams.get("quote");
 
   const [detail, setDetail] = useState<ArticleDetailResponse | null>(null);
   const [highlights, setHighlights] = useState<HighlightItem[]>([]);
@@ -50,6 +52,7 @@ export function ArticleReaderView() {
   const [memoBusy, setMemoBusy] = useState(false);
   const [memoError, setMemoError] = useState<string | null>(null);
   const [versionConflict, setVersionConflict] = useState(false);
+  const [savingToLibrary, setSavingToLibrary] = useState(false);
 
   const blockElementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const blockTextByIdRef = useRef<Map<string, string>>(new Map());
@@ -79,7 +82,11 @@ export function ArticleReaderView() {
       if (targetHighlightId) {
         const matched = response.highlights.find((h) => h.id === targetHighlightId);
         if (!matched) {
-          setNotice("요청한 표시 문장을 본문에서 찾지 못했습니다. 이미 삭제되었거나 위치가 변경되었을 수 있습니다.");
+          setNotice(
+            fallbackQuote
+              ? `요청한 표시 문장(“${fallbackQuote}”)을 본문에서 찾지 못했습니다. 이미 삭제되었거나 위치가 변경되었을 수 있습니다.`
+              : "요청한 표시 문장을 본문에서 찾지 못했습니다. 이미 삭제되었거나 위치가 변경되었을 수 있습니다.",
+          );
           return;
         }
         setActiveHighlightId(matched.id);
@@ -102,7 +109,7 @@ export function ArticleReaderView() {
         });
       }
     },
-    [targetHighlightId],
+    [fallbackQuote, targetHighlightId],
   );
 
   const reloadArticle = useCallback(
@@ -372,6 +379,37 @@ export function ArticleReaderView() {
     }
   };
 
+  const handleAddToLibrary = async () => {
+    if (!detail || detail.libraryEntry || savingToLibrary) return;
+    setSavingToLibrary(true);
+    setNotice(null);
+    try {
+      const response = await createSeedLibraryEntry(articleId);
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              libraryEntry: {
+                id: response.entry.entryId,
+                entryKind: response.entry.entryKind,
+                sourceUrl: response.entry.sourceUrl,
+                sourceAuthor: response.entry.sourceAuthor,
+                sourcePublishedAt: response.entry.sourcePublishedAt,
+                lastActivityAt: response.entry.lastActivityAt,
+              },
+            }
+          : prev,
+      );
+      setNotice("내 서재에 담았습니다.");
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError ? err.message : "서재에 담지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      );
+    } finally {
+      setSavingToLibrary(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="mx-auto max-w-[680px] space-y-5 px-4 py-10 sm:px-6">
@@ -418,12 +456,31 @@ export function ArticleReaderView() {
     <main className="mx-auto max-w-[680px] px-4 pb-44 pt-8 sm:px-6 sm:pt-10">
       <article>
         <header className="space-y-3 border-b border-[var(--border-subtle)] pb-6">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
-            <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 font-medium text-zinc-700">
-              {detail.article.defaultCategoryName}
-            </span>
-            <span>약 {detail.article.estimatedReadMinutes}분 읽기</span>
-            {detail.article.publishDate ? <span>· {detail.article.publishDate}</span> : null}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 font-medium text-zinc-700">
+                {detail.article.defaultCategoryName}
+              </span>
+              <span>약 {detail.article.estimatedReadMinutes}분 읽기</span>
+              {detail.article.publishDate ? <span>· {detail.article.publishDate}</span> : null}
+            </div>
+            {detail.libraryEntry ? (
+              <Link
+                href="/library"
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1 font-medium text-[var(--ink-secondary)] hover:border-zinc-400 hover:text-[var(--ink-primary)]"
+              >
+                서재에 담김
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={savingToLibrary}
+                onClick={() => void handleAddToLibrary()}
+                className="rounded-full border border-zinc-800 bg-[var(--accent-ink)] px-3 py-1 font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+              >
+                {savingToLibrary ? "담는 중..." : "서재에 담기"}
+              </button>
+            )}
           </div>
           <h1 className="text-2xl font-bold leading-snug tracking-tight text-[var(--ink-primary)] sm:text-3xl">
             {detail.article.title}

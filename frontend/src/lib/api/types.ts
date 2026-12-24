@@ -9,6 +9,7 @@ export type ReadingStatus = "IN_PROGRESS" | "COMPLETED";
 export type RelatedResourceType = "PERSONAL_BLOG" | "EXPERT_ARTICLE" | "BOOK";
 export type HighlightColor = "YELLOW" | "GREEN" | "BLUE" | "PINK";
 export type EntryKind = "READER" | "LINK";
+export type LibraryEntryKindFilter = "ALL" | "READER" | "LINK";
 
 export interface ApiErrorBody {
   code: string;
@@ -136,4 +137,44 @@ export interface CreateHighlightRequest {
 export interface HighlightMutationResponse extends HighlightItem {
   articleId: string;
   etag: string | null;
+}
+
+export interface LibraryEntryItem {
+  entryId: string;
+  entryKind: EntryKind;
+  articleId: string | null;
+  title: string;
+  defaultCategoryName: string | null;
+  sourceUrl: string | null;
+  sourceAuthor: string | null;
+  sourcePublishedAt: string | null;
+  lastActivityAt: string;
+  highlightCount: number;
+  lastBlockId: string | null;
+}
+
+export interface CreateLibraryEntryResponse {
+  created: boolean;
+  entry: LibraryEntryItem;
+}
+
+export interface HighlightMatchItem {
+  highlightId: string;
+  blockId: string;
+  blockOrder: number;
+  startOffset: number;
+  endOffset: number;
+  selectedText: string;
+  inlineMemo: string | null;
+}
+
+export interface LibrarySearchItem extends LibraryEntryItem {
+  matchedInTitle: boolean;
+  matches: HighlightMatchItem[];
+}
+
+export interface LibrarySearchResponse {
+  items: LibrarySearchItem[];
+  nextCursor: string | null;
+  hasNext: boolean;
 }

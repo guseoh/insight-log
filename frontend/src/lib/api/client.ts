@@ -6,9 +6,12 @@ import type {
   ApiErrorBody,
   ArticleDetailResponse,
   CreateHighlightRequest,
+  CreateLibraryEntryResponse,
   HighlightItem,
   HighlightMutationResponse,
   HomeResponse,
+  LibraryEntryKindFilter,
+  LibrarySearchResponse,
   ReadingPositionResponse,
 } from "./types";
 
@@ -173,4 +176,39 @@ export async function deleteHighlight(highlightId: string, version: number): Pro
       "If-Match": `"${version}"`,
     },
   });
+}
+
+/**
+ * 발행된 시드 아티클을 사용자의 서재에 명시적으로 연결한다({@code mode: "SEED"}).
+ */
+export async function createSeedLibraryEntry(
+  articleId: string,
+): Promise<CreateLibraryEntryResponse> {
+  const { data } = await requestJson<CreateLibraryEntryResponse>("/api/v1/library/entries", {
+    method: "POST",
+    body: JSON.stringify({ mode: "SEED", articleId }),
+  });
+  return data;
+}
+
+/**
+ * 서재 목록 또는 통합 검색 결과를 Keyset 커서 기반으로 조회한다.
+ */
+export async function fetchLibraryEntries(params: {
+  kind?: LibraryEntryKindFilter;
+  q?: string;
+  cursor?: string | null;
+  size?: number;
+}): Promise<LibrarySearchResponse> {
+  const search = new URLSearchParams();
+  if (params.kind) search.set("kind", params.kind);
+  if (params.q && params.q.trim().length > 0) search.set("q", params.q.trim());
+  if (params.cursor) search.set("cursor", params.cursor);
+  if (params.size) search.set("size", String(params.size));
+  const query = search.toString();
+  const { data } = await requestJson<LibrarySearchResponse>(
+    `/api/v1/library/entries${query ? `?${query}` : ""}`,
+    { method: "GET" },
+  );
+  return data;
 }
