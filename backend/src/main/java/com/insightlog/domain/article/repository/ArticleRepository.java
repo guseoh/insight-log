@@ -42,4 +42,16 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
      * @return 아티클 리스트
      */
     List<Article> findAllByIdIn(Collection<Long> ids);
+
+    /**
+     * 지정 상태·출처의 모든 아티클을 최신 발행순으로 조회한다.
+     *
+     * @param status 아티클 상태
+     * @param sourceType 아티클 출처 유형
+     * @return 정렬된 아티클 목록
+     */
+    List<Article> findAllByStatusAndSourceTypeOrderByPublishDateDescIdDesc(
+            ArticleStatus status,
+            ArticleSourceType sourceType
+    );
 }

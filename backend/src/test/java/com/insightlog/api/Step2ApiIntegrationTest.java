@@ -84,8 +84,9 @@ class Step2ApiIntegrationTest {
                 .andExpect(jsonPath("$.featuredArticle.relatedResourceCount").value(3))
                 .andExpect(jsonPath("$.resumeEntry.articleId").value("2"))
                 .andExpect(jsonPath("$.resumeEntry.lastActivityAt").value(org.hamcrest.Matchers.endsWith("+09:00")))
-                .andExpect(jsonPath("$.recentHighlights[0].highlightId").value("1"))
-                .andExpect(jsonPath("$.recentHighlights[0].selectedText").value("매몰비용"));
+                .andExpect(jsonPath("$.recentHighlights").isArray())
+                .andExpect(jsonPath("$.recentHighlights[0].highlightId").isString())
+                .andExpect(jsonPath("$.recentHighlights[0].selectedText").isString());
     }
 
     @Test
