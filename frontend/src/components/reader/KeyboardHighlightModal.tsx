@@ -22,14 +22,15 @@ export function KeyboardHighlightModal({
   onCommit,
   onClose,
 }: KeyboardHighlightModalProps) {
-  const [selectedBlockId, setSelectedBlockId] = useState<string>(blocks[0]?.id ?? "");
+  const selectableBlocks = blocks.filter((b) => b.blockType !== "IMAGE");
+  const [selectedBlockId, setSelectedBlockId] = useState<string>(selectableBlocks[0]?.id ?? "");
   const [rangeStart, setRangeStart] = useState(0);
   const [rangeEnd, setRangeEnd] = useState(8);
   const [color, setColor] = useState<HighlightColor>("YELLOW");
 
-  if (!open || blocks.length === 0) return null;
+  if (!open || selectableBlocks.length === 0) return null;
 
-  const block = blocks.find((b) => b.id === selectedBlockId) ?? blocks[0];
+  const block = selectableBlocks.find((b) => b.id === selectedBlockId) ?? selectableBlocks[0];
   const safeStart = Math.max(0, Math.min(rangeStart, Math.max(0, block.contentText.length - 1)));
   const safeEnd = Math.max(
     stepUtf16Boundary(block.contentText, safeStart, 1),
@@ -87,14 +88,14 @@ export function KeyboardHighlightModal({
           aria-label="표시할 문단"
           value={block.id}
           onChange={(e) => {
-            const nextBlock = blocks.find((b) => b.id === e.target.value);
+            const nextBlock = selectableBlocks.find((b) => b.id === e.target.value);
             setSelectedBlockId(e.target.value);
             setRangeStart(0);
             setRangeEnd(Math.min(10, nextBlock?.contentText.length ?? 10));
           }}
           className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 text-xs text-[var(--ink-primary)]"
         >
-          {blocks.map((b, idx) => (
+          {selectableBlocks.map((b, idx) => (
             <option key={b.id} value={b.id}>
               {idx + 1}. {b.contentText.slice(0, 48)}
               {b.contentText.length > 48 ? "…" : ""}

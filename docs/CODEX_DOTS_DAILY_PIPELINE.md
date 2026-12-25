@@ -4,12 +4,19 @@ InsightLog의 큐레이션 아티클 관리 API(`POST /api/v1/admin/articles`, `
 
 ## 1. 아키텍처 역할 분담
 
-1. **Dots (매일 스케줄 트리거 & 컨텍스트 수집)**
-   - 매일 지정 시각(예: `06:30 KST`)에 `python scripts/publish_daily.py --context`를 실행해 기존 발행 제목, 최근 하이라이트 10건, 최근 노트 5건을 수집합니다.
-   - 기존 글과 중복되지 않으면서 사용자의 최근 관심사와 이어지는 오늘의 교양 주제 1건을 선정하고 검증된 1차 자료(학술 논문·백과·신뢰할 수 있는 에세이)를 조사합니다.
-2. **Codex (구조화 집필 & 링크 검증 & 등록)**
-   - 조사 결과를 아래 JSON 스키마로 작성하고, `python scripts/publish_daily.py --file daily.json --status DRAFT --check-links`로 등록합니다.
-   - 백엔드는 발행일 중복(`409 ARTICLE_PUBLISH_DATE_DUPLICATE`)과 더미 URL(`example.*`)을 자동 차단하며, `--check-links` 옵션이 실제 HTTP 2xx 접속 여부를 사전 확인합니다.
+1. **Dots (매일 오후 7시 KST 스케줄 트리거 & 하루 2편 리서치)**
+   - 매일 `19:00 KST`에 서로 다른 두 분야(예: 철학 + 심리학)의 교양 칼럼을 각각 독립 파일로 생성해 `daily/YYYY-MM-DD-<category-slug>.md`로 저장합니다.
+   - 예시: `daily/2026-12-26-philosophy.md`, `daily/2026-12-26-psychology.md`
+2. **Codex / `publish_daily.py` (파싱 · 링크 검증 · 일괄 동기화)**
+   - `python scripts/publish_daily.py --sync-dir daily --check-links`로 `daily/` 폴더의 새 칼럼을 일괄 등록합니다.
+   - 백엔드는 **`(publish_date, default_category_name)`** 조합으로 중복을 검증하므로 같은 날짜라도 분야가 다르면 하루 2편 이상 독립 등록되며, 본문 내 `![캡션](https://...)` 마크다운 이미지는 `IMAGE` 블록으로 자동 저장·렌더링됩니다.
+   - 기존 로컬 DB 볼륨을 유지한 채 업그레이드하는 경우 아래 DDL을 1회 적용하세요:
+     ```sql
+     ALTER TABLE articles DROP INDEX uk_articles_publish_date,
+       ADD CONSTRAINT uk_articles_publish_date_category UNIQUE (publish_date, default_category_name);
+     ALTER TABLE article_blocks DROP CHECK chk_article_blocks_type,
+       ADD CONSTRAINT chk_article_blocks_type CHECK (block_type IN ('HEADING', 'PARAGRAPH', 'QUOTE', 'IMAGE'));
+     ```
 3. **Human-in-the-Loop 발행 승인**
    - 초안(`DRAFT`) 검토 후 `python scripts/publish_daily.py --publish-id <id>`로 즉시 발행하거나, 완전 자동화가 필요할 때 `--status PUBLISHED`로 당일 자동 공개합니다.
 
@@ -26,6 +33,7 @@ InsightLog의 큐레이션 아티클 관리 API(`POST /api/v1/admin/articles`, `
   "blocks": [
     { "blockType": "HEADING", "contentText": "소제목" },
     { "blockType": "PARAGRAPH", "contentText": "본문 문단..." },
+    { "blockType": "IMAGE", "contentText": "![도식 설명](https://upload.wikimedia.org/...)" },
     { "blockType": "QUOTE", "contentText": "핵심 인용구" }
   ],
   "keyTakeaways": [

@@ -64,7 +64,7 @@ export function DotsImportForm({ onPublished }: DotsImportFormProps) {
       onPublished?.(result);
     } catch (err) {
       if (err instanceof ApiError && err.code === "ARTICLE_PUBLISH_DATE_DUPLICATE") {
-        setError("해당 발행일에 이미 등록된 글이 있습니다. 발행일을 다른 날짜로 변경해 보세요.");
+        setError("해당 발행일과 분야에 이미 등록된 글이 있습니다. 발행일이나 카테고리를 변경해 보세요.");
       } else {
         setError(err instanceof ApiError ? err.message : "데일리 칼럼을 등록하지 못했습니다.");
       }

@@ -178,6 +178,19 @@ export function parseDotsColumnText(rawText: string, fallbackDate = todayKstIso(
       continue;
     }
 
+    // 마크다운 이미지 블록 (![캡션](https://...))
+    const mdImage = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^)]+)\)$/);
+    if (mdImage) {
+      const cleanedImgUrl = cleanTrackingUrl(mdImage[2]);
+      if (cleanedImgUrl) {
+        blocks.push({
+          blockType: "IMAGE",
+          contentText: `![${mdImage[1].trim()}](${cleanedImgUrl})`,
+        });
+      }
+      continue;
+    }
+
     const cleanedParagraph = stripInlineLinksAndBold(line);
     if (!cleanedParagraph) continue;
 

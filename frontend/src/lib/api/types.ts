@@ -4,7 +4,7 @@
  */
 
 export type ArticleSourceType = "CURATED" | "USER_CUSTOM";
-export type BlockType = "HEADING" | "PARAGRAPH" | "QUOTE";
+export type BlockType = "HEADING" | "PARAGRAPH" | "QUOTE" | "IMAGE";
 export type ReadingStatus = "IN_PROGRESS" | "COMPLETED";
 export type RelatedResourceType = "PERSONAL_BLOG" | "EXPERT_ARTICLE" | "BOOK";
 export type HighlightColor = "YELLOW" | "GREEN" | "BLUE" | "PINK";
