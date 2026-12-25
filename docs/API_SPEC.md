@@ -77,6 +77,7 @@
 | `409` | `LIBRARY_ENTRY_ALREADY_READER` | `false` | 이미 `READER` 상태인 서재 항목에 `promote` 호출 |
 | `409` | `CATEGORY_NAME_DUPLICATE` | `false` | 동일 사용자 내 중복 카테고리 이름 |
 | `412` | `HIGHLIGHT_VERSION_CONFLICT` | `false` | `If-Match` 버전과 현재 DB `version` 불일치 (`details.currentVersion` 포함) |
+| `412` | `NOTE_VERSION_CONFLICT` | `false` | 노트 `If-Match` 버전과 현재 DB `version` 불일치 (`details.currentVersion` 포함) |
 | `413` | `URL_FETCH_TOO_LARGE` | `false` | 외부 URL 응답 본문이 2MiB 제한을 초과 |
 | `422` | `URL_NOT_ALLOWED_SSRF` | `false` | 비공개·루프백·링크로컬·메타데이터 IP 등 허용되지 않은 대상(리디렉션·iframe 포함) |
 | `422` | `URL_EXTRACT_FAILED` | `true` | 외부 URL 접속 실패, HTTP 오류 상태, 또는 본문 추출 불가 |
@@ -489,22 +490,22 @@
 ### 7.1 `GET /api/v1/notes`
 - **목적:** 사용자의 통합 노트(`ARTICLE_SUMMARY` / `DIRECT_MEMO`) 목록 조회 (`updated_at DESC, id DESC`, 순수 읽기)
 - **쿼리 파라미터:** `type`(선택: `ARTICLE_SUMMARY` | `DIRECT_MEMO`), `categoryId`(선택)
-- **응답 `200 OK`:** `NoteItem[]` (`{ id, articleId, articleTitle, categoryId, categoryName, categoryColorHex, noteType, title, contentMd, recordedDate, createdAt, updatedAt }`)
+- **응답 `200 OK`:** `NoteItem[]` (`{ id, articleId, articleTitle, categoryId, categoryName, categoryColorHex, noteType, title, contentMd, recordedDate, version, createdAt, updatedAt }`)
 
 ### 7.2 `POST /api/v1/notes`
 - **목적:** 독립 직접 메모(`DIRECT_MEMO`) 생성 및 `DIRECT_MEMO_SAVED` 활동 로그 기록
 - **요청 바디:** `{ "title": "제목", "contentMd": "마크다운 본문", "categoryId": "3", "recordedDate": "2026-12-25" }` (`categoryId`, `recordedDate` 선택; 미입력 시 `recordedDate`는 KST 오늘)
 - **오류:** 존재하지 않는 `categoryId` 시 `404 CATEGORY_NOT_FOUND`
-- **응답 `201 Created`:** `NoteItem`
+- **응답 `201 Created` + `ETag: "1"`:** `NoteItem`
 
 ### 7.3 `GET /api/v1/notes/{noteId}` · `PATCH /api/v1/notes/{noteId}` · `DELETE /api/v1/notes/{noteId}`
-- `GET`: 단건 노트 조회 (순수 읽기, 미존재 `404 NOTE_NOT_FOUND`)
-- `PATCH`: `{ "title"?, "contentMd"?, "categoryId"?, "recordedDate"? }` 부분 수정 (`categoryId` 키 생략 시 기존 유지, `null` 명시 시 해제). 수정 시 유형에 따라 `DIRECT_MEMO_SAVED` 또는 `ARTICLE_SUMMARY_SAVED` 로그 기록.
-- `DELETE`: 노트 삭제 (`204 No Content`, 미존재 `404 NOTE_NOT_FOUND`)
+- `GET`: 단건 노트 조회 (순수 읽기, `ETag: "<version>"` 헤더 포함, 미존재 `404 NOTE_NOT_FOUND`)
+- `PATCH`: 필수 `If-Match: "<version>"` 헤더 검증(누락 시 `428 IF_MATCH_REQUIRED`, 불일치 시 `412 NOTE_VERSION_CONFLICT` + `details.currentVersion`). `{ "title"?, "contentMd"?, "categoryId"?, "recordedDate"? }` 부분 수정 (`categoryId` 키 생략 시 기존 유지, `null` 명시 시 해제). 수정 시 `ETag` 갱신 및 유형에 따라 `DIRECT_MEMO_SAVED` 또는 `ARTICLE_SUMMARY_SAVED` 로그 기록(충돌 실패 시 DB·로그 미변경).
+- `DELETE`: 선택적 `If-Match` 헤더 검증(불일치 시 `412 NOTE_VERSION_CONFLICT`), 노트 삭제 (`204 No Content`, 미존재 `404 NOTE_NOT_FOUND`)
 
 ### 7.4 `GET` / `PUT` / `DELETE /api/v1/articles/{articleId}/summary`
 - `GET`: 발행된 아티클의 요약 노트 조회 (순수 읽기, `200 OK` `{ "note": NoteItem | null }`)
-- `PUT`: `{ "title"?, "contentMd" }`로 `ARTICLE_SUMMARY` Upsert (`title` 생략 시 아티클 제목 사용). `user_article_states` 락으로 최초 생성 경합 직렬화, `library_entries` 자동 연결·활동 시각 갱신, `ARTICLE_SUMMARY_SAVED` 로그 기록 (`200 OK` `NoteItem`).
+- `PUT`: 선택적 `If-Match` 헤더 검증(기존 요약 수정 시 불일치하면 `412 NOTE_VERSION_CONFLICT`), `{ "title"?, "contentMd" }`로 `ARTICLE_SUMMARY` Upsert (`title` 생략 시 아티클 제목 사용). `user_article_states` 락으로 최초 생성 경합 직렬화, `library_entries` 자동 연결·활동 시각 갱신, `ARTICLE_SUMMARY_SAVED` 로그 기록 (`200 OK` + `ETag` `NoteItem`).
 - `DELETE`: 해당 아티클 요약 노트 삭제 (`204 No Content`, 미존재 `404 NOTE_NOT_FOUND`).
 
 ### 7.6 `GET /api/v1/articles` (v0.4.0)
@@ -543,3 +544,8 @@
     ]
   }
   ```
+
+## 개인 아카이브 조회
+
+- `GET /api/v1/archive/progress`는 현재 사용자의 읽기 상태가 있는 글마다 `articleId`(문자열), `status`(UNREAD, IN_PROGRESS, COMPLETED), `percent`(0~100)를 반환한다. 마지막 문단까지의 개수 비율을 사용하며 완독 전에는 99%까지만 표시한다.
+- `GET /api/v1/archive/passages`는 현재 사용자의 발행 글 표시를 최신순 배열로 반환한다. `revisit=true`이면 오래된 순으로 최대 20개를 조회한다. 각 항목은 문자열 ID인 `highlightId`, `articleId`, `blockId`와 `articleTitle`, `selectedText`, `inlineMemo`, `color`, `createdAt`(+09:00)을 포함한다.
