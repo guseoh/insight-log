@@ -28,6 +28,7 @@ public interface LibrarySearchPort {
     List<LibraryEntry> findPage(
             Long userId,
             LibraryEntryKindFilter kind,
+            Long categoryId,
             String keyword,
             LibraryCursor cursor,
             int fetchLimit

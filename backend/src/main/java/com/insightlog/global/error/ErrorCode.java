@@ -23,10 +23,13 @@ public enum ErrorCode {
     BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "문단 블록을 찾을 수 없습니다.", false),
     HIGHLIGHT_NOT_FOUND(HttpStatus.NOT_FOUND, "하이라이트를 찾을 수 없습니다.", false),
     LIBRARY_ENTRY_NOT_FOUND(HttpStatus.NOT_FOUND, "서재 항목을 찾을 수 없습니다.", false),
+    CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다.", false),
+    NOTE_NOT_FOUND(HttpStatus.NOT_FOUND, "노트를 찾을 수 없습니다.", false),
 
     HIGHLIGHT_OVERLAP(HttpStatus.CONFLICT, "이미 표시된 구절과 범위가 겹칩니다.", false),
     HIGHLIGHT_CLIENT_KEY_CONFLICT(HttpStatus.CONFLICT, "동일한 요청 키로 다른 내용의 하이라이트가 이미 등록되었습니다.", false),
     LIBRARY_ENTRY_ALREADY_READER(HttpStatus.CONFLICT, "이미 리더 항목으로 승격된 서재 항목입니다.", false),
+    CATEGORY_NAME_DUPLICATE(HttpStatus.CONFLICT, "이미 존재하는 카테고리 이름입니다.", false),
 
     HIGHLIGHT_VERSION_CONFLICT(HttpStatus.PRECONDITION_FAILED, "다른 창에서 이미 수정된 주석입니다. 최신 내용을 확인해 주세요.", false),
 

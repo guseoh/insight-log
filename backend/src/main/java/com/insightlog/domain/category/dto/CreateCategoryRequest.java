@@ -1,0 +1,19 @@
+package com.insightlog.domain.category.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
+/**
+ * 커스텀 카테고리 생성 요청 DTO({@code POST /api/v1/categories}).
+ */
+public record CreateCategoryRequest(
+        @NotBlank(message = "카테고리 이름은 필수입니다.")
+        String name,
+
+        @NotBlank(message = "색상 코드는 필수입니다.")
+        @Pattern(regexp = "^#[0-9A-Fa-f]{6}$", message = "색상 코드는 #RRGGBB 형식이어야 합니다.")
+        String colorHex,
+
+        Integer sortOrder
+) {
+}

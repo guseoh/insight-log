@@ -54,10 +54,11 @@ public class LibraryEntryController {
     @GetMapping
     public LibrarySearchResponse search(
             @RequestParam(defaultValue = "ALL") LibraryEntryKindFilter kind,
+            @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return libraryQueryService.search(kind, q, cursor, size);
+        return libraryQueryService.search(kind, categoryId, q, cursor, size);
     }
 }

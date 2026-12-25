@@ -59,6 +59,10 @@ class Step3LibraryIntegrationTest {
     @AfterEach
     void cleanup() {
         jdbcTemplate.update(
+                "DELETE FROM learning_activity_logs WHERE user_id = ? AND target_type = 'ARTICLE' AND target_id IN (?, ?, ?)",
+                SEED_USER_ID, TEST_ARTICLE_1, TEST_ARTICLE_3, TEST_ARTICLE_4
+        );
+        jdbcTemplate.update(
                 "DELETE FROM highlights WHERE user_id = ? AND article_id IN (?, ?, ?)",
                 SEED_USER_ID, TEST_ARTICLE_1, TEST_ARTICLE_3, TEST_ARTICLE_4
         );

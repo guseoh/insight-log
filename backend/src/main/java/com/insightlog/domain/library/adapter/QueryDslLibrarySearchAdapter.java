@@ -1,6 +1,7 @@
 package com.insightlog.domain.library.adapter;
 
 import com.insightlog.domain.article.entity.QArticleBlock;
+import com.insightlog.domain.article.entity.QUserArticleState;
 import com.insightlog.domain.highlight.entity.QHighlight;
 import com.insightlog.domain.library.dto.HighlightMatchItem;
 import com.insightlog.domain.library.dto.LibraryEntryKindFilter;
@@ -39,12 +40,14 @@ public class QueryDslLibrarySearchAdapter implements LibrarySearchPort {
     public List<LibraryEntry> findPage(
             Long userId,
             LibraryEntryKindFilter kind,
+            Long categoryId,
             String keyword,
             LibraryCursor cursor,
             int fetchLimit
     ) {
         QLibraryEntry entry = QLibraryEntry.libraryEntry;
         QHighlight highlight = QHighlight.highlight;
+        QUserArticleState state = QUserArticleState.userArticleState;
 
         BooleanBuilder predicate = new BooleanBuilder();
         predicate.and(entry.userId.eq(userId));
@@ -53,6 +56,19 @@ public class QueryDslLibrarySearchAdapter implements LibrarySearchPort {
             predicate.and(entry.entryKind.eq(EntryKind.READER));
         } else if (kind == LibraryEntryKindFilter.LINK) {
             predicate.and(entry.entryKind.eq(EntryKind.LINK));
+        }
+
+        if (categoryId != null) {
+            BooleanExpression categoryExists = JPAExpressions
+                    .selectOne()
+                    .from(state)
+                    .where(
+                            state.userId.eq(userId),
+                            state.articleId.eq(entry.articleId),
+                            state.categoryId.eq(categoryId)
+                    )
+                    .exists();
+            predicate.and(categoryExists);
         }
 
         if (cursor != null) {

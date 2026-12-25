@@ -81,4 +81,34 @@ public class UserArticleState extends BaseTimeEntity {
         this.lastBlockId = blockId;
         this.lastReadAt = now;
     }
+
+    /**
+     * 사용자의 커스텀 카테고리를 지정하거나 해제({@code null})한다.
+     *
+     * @param categoryId 카테고리 ID(해제 시 null)
+     */
+    public void assignCategory(Long categoryId) {
+        this.categoryId = categoryId;
+    }
+
+    /**
+     * 읽기 상태를 전환하며, {@link ReadingStatus#COMPLETED}로 전이될 때만 완료 시각을 기록한다.
+     *
+     * @param newStatus 변경할 읽기 상태
+     * @param now 전환 시각(KST 기준)
+     * @return {@code COMPLETED}로 새로 전이되었으면 {@code true}
+     */
+    public boolean updateReadingStatus(ReadingStatus newStatus, LocalDateTime now) {
+        boolean transitionedToCompleted = this.readingStatus != ReadingStatus.COMPLETED
+                && newStatus == ReadingStatus.COMPLETED;
+        this.readingStatus = newStatus;
+        if (newStatus == ReadingStatus.COMPLETED) {
+            if (transitionedToCompleted) {
+                this.completedAt = now;
+            }
+        } else {
+            this.completedAt = null;
+        }
+        return transitionedToCompleted;
+    }
 }

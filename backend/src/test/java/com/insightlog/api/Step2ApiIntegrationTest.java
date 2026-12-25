@@ -59,6 +59,10 @@ class Step2ApiIntegrationTest {
     @AfterEach
     void cleanupCreatedTestRows() {
         jdbcTemplate.update(
+                "DELETE FROM learning_activity_logs WHERE user_id = ? AND target_type = 'ARTICLE' AND target_id IN (?, ?)",
+                SEED_USER_ID, SEED_ARTICLE_WITH_NO_LIBRARY, CONCURRENCY_ARTICLE_ID
+        );
+        jdbcTemplate.update(
                 "DELETE FROM highlights WHERE user_id = ? AND article_id IN (?, ?)",
                 SEED_USER_ID, SEED_ARTICLE_WITH_NO_LIBRARY, CONCURRENCY_ARTICLE_ID
         );
