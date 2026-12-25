@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import type { ArticleBlock, HighlightItem } from "@/lib/api/types";
+import { getHighlightMarkClass } from "@/lib/highlight/colors";
 import {
   splitBlockSegments,
   stepUtf16Boundary,
@@ -95,7 +96,7 @@ export function BlockRenderer({
             onSelectHighlight(item);
           }
         }}
-        className={`insight-mark ${isActive ? "insight-mark-active" : ""}`}
+        className={`insight-mark ${getHighlightMarkClass(item.colorCode)} ${isActive ? "insight-mark-active" : ""}`}
       >
         {segment.text}
         {item.inlineMemo ? (

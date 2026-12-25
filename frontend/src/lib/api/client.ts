@@ -4,9 +4,13 @@
 
 import type {
   ApiErrorBody,
+  ArticleCategoryResponse,
   ArticleDetailResponse,
+  ArticleReadingStatusResponse,
+  CategoryItem,
   CreateHighlightRequest,
   CreateLibraryEntryResponse,
+  HighlightColor,
   HighlightItem,
   HighlightMutationResponse,
   HomeResponse,
@@ -14,6 +18,7 @@ import type {
   LibraryEntryKindFilter,
   LibrarySearchResponse,
   ReadingPositionResponse,
+  ReadingStatus,
 } from "./types";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080").replace(/\/+$/, "");
@@ -166,12 +171,13 @@ export async function createHighlight(
 }
 
 /**
- * {@code If-Match} 버전 검증과 함께 하이라이트 주석을 수정하거나 제거({@code null})한다.
+ * {@code If-Match} 버전 검증과 함께 하이라이트 주석 또는 색상을 부분 수정한다.
+ * {@code inlineMemo} 키를 생략하면 기존 주석을 보존한다.
  */
-export async function updateHighlightMemo(
+export async function patchHighlight(
   highlightId: string,
   version: number,
-  inlineMemo: string | null,
+  payload: { inlineMemo?: string | null; colorCode?: HighlightColor },
 ): Promise<HighlightMutationResponse> {
   const { data, response } = await requestJson<HighlightItem & { articleId: string }>(
     `/api/v1/highlights/${encodeURIComponent(highlightId)}`,
@@ -180,10 +186,21 @@ export async function updateHighlightMemo(
       headers: {
         "If-Match": `"${version}"`,
       },
-      body: JSON.stringify({ inlineMemo }),
+      body: JSON.stringify(payload),
     },
   );
   return { ...data, etag: response.headers.get("ETag") };
+}
+
+/**
+ * {@code If-Match} 버전 검증과 함께 하이라이트 주석을 수정하거나 제거({@code null})한다.
+ */
+export async function updateHighlightMemo(
+  highlightId: string,
+  version: number,
+  inlineMemo: string | null,
+): Promise<HighlightMutationResponse> {
+  return patchHighlight(highlightId, version, { inlineMemo });
 }
 
 /**
@@ -216,12 +233,14 @@ export async function createSeedLibraryEntry(
  */
 export async function fetchLibraryEntries(params: {
   kind?: LibraryEntryKindFilter;
+  categoryId?: string | null;
   q?: string;
   cursor?: string | null;
   size?: number;
 }): Promise<LibrarySearchResponse> {
   const search = new URLSearchParams();
   if (params.kind) search.set("kind", params.kind);
+  if (params.categoryId) search.set("categoryId", params.categoryId);
   if (params.q && params.q.trim().length > 0) search.set("q", params.q.trim());
   if (params.cursor) search.set("cursor", params.cursor);
   if (params.size) search.set("size", String(params.size));
@@ -271,4 +290,103 @@ export async function promoteLibraryEntry(entryId: string): Promise<LibraryEntry
     { method: "POST" },
   );
   return data;
+}
+
+/**
+ * 사용자의 커스텀 카테고리 목록을 정렬 순서대로 조회한다.
+ */
+export async function fetchCategories(): Promise<CategoryItem[]> {
+  const { data } = await requestJson<CategoryItem[]>("/api/v1/categories", { method: "GET" });
+  return data;
+}
+
+/**
+ * 신규 커스텀 카테고리를 생성한다.
+ */
+export async function createCategory(payload: {
+  name: string;
+  colorHex: string;
+  sortOrder?: number;
+}): Promise<CategoryItem> {
+  const { data } = await requestJson<CategoryItem>("/api/v1/categories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return data;
+}
+
+/**
+ * 커스텀 카테고리를 삭제한다.
+ */
+export async function deleteCategory(categoryId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/categories/${encodeURIComponent(categoryId)}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * 아티클에 커스텀 카테고리를 지정하거나 해제({@code null})한다.
+ */
+export async function assignArticleCategory(
+  articleId: string,
+  categoryId: string | null,
+): Promise<ArticleCategoryResponse> {
+  const { data } = await requestJson<ArticleCategoryResponse>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}/category`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ categoryId }),
+    },
+  );
+  return data;
+}
+
+/**
+ * 아티클의 읽기 상태({@code IN_PROGRESS} / {@code COMPLETED})를 전환한다.
+ */
+export async function updateArticleReadingStatus(
+  articleId: string,
+  readingStatus: ReadingStatus,
+): Promise<ArticleReadingStatusResponse> {
+  const { data } = await requestJson<ArticleReadingStatusResponse>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}/reading-status`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ readingStatus }),
+    },
+  );
+  return data;
+}
+
+/**
+ * 아티클의 Markdown 내보내기 본문을 조회한다.
+ */
+export async function exportArticleMarkdown(articleId: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/v1/articles/${encodeURIComponent(articleId)}/export/markdown`,
+      {
+        method: "GET",
+        headers: { Accept: "text/markdown" },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new ApiError(0, {
+      code: "NETWORK_ERROR",
+      message: "서버에 연결하지 못했습니다. 네트워크 상태와 백엔드 실행 여부를 확인해 주세요.",
+      details: {},
+      retryable: true,
+    });
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, {
+      code: "EXPORT_FAILED",
+      message: "Markdown 파일을 생성하지 못했습니다.",
+      details: {},
+      retryable: response.status >= 500,
+    });
+  }
+  return response.text();
 }
