@@ -68,9 +68,11 @@ public record ArticleDetailResponse(
      * 사용자의 마지막 읽기 위치 및 상태 DTO.
      */
     public record ReadingStateSummary(
+            @Json Long categoryId,
             @Json Long lastBlockId,
             ReadingStatus readingStatus,
-            OffsetDateTime lastReadAt
+            OffsetDateTime lastReadAt,
+            OffsetDateTime completedAt
     ) {
     }
 

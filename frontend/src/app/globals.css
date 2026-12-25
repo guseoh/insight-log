@@ -9,6 +9,12 @@
   --border-subtle: #e4e4e7;
   --mark-yellow: #fef08a;
   --mark-yellow-active: #fde047;
+  --mark-green: #bbf7d0;
+  --mark-green-active: #86efac;
+  --mark-blue: #bfdbfe;
+  --mark-blue-active: #93c5fd;
+  --mark-pink: #fbcfe8;
+  --mark-pink-active: #f9a8d4;
   --accent-ink: #1e293b;
 }
 
@@ -29,14 +35,66 @@ mark.insight-mark {
   transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
-mark.insight-mark:hover,
-mark.insight-mark:focus-visible {
+mark.insight-mark-yellow {
+  background-color: var(--mark-yellow);
+}
+
+mark.insight-mark-green {
+  background-color: var(--mark-green);
+}
+
+mark.insight-mark-blue {
+  background-color: var(--mark-blue);
+}
+
+mark.insight-mark-pink {
+  background-color: var(--mark-pink);
+}
+
+mark.insight-mark-yellow:hover,
+mark.insight-mark-yellow:focus-visible {
   background-color: var(--mark-yellow-active);
   outline: 2px solid #ca8a04;
   outline-offset: 1px;
 }
 
-mark.insight-mark-active {
+mark.insight-mark-green:hover,
+mark.insight-mark-green:focus-visible {
+  background-color: var(--mark-green-active);
+  outline: 2px solid #16a34a;
+  outline-offset: 1px;
+}
+
+mark.insight-mark-blue:hover,
+mark.insight-mark-blue:focus-visible {
+  background-color: var(--mark-blue-active);
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+mark.insight-mark-pink:hover,
+mark.insight-mark-pink:focus-visible {
+  background-color: var(--mark-pink-active);
+  outline: 2px solid #db2777;
+  outline-offset: 1px;
+}
+
+mark.insight-mark-active.insight-mark-yellow {
   background-color: var(--mark-yellow-active);
   box-shadow: 0 0 0 2px #eab308;
+}
+
+mark.insight-mark-active.insight-mark-green {
+  background-color: var(--mark-green-active);
+  box-shadow: 0 0 0 2px #22c55e;
+}
+
+mark.insight-mark-active.insight-mark-blue {
+  background-color: var(--mark-blue-active);
+  box-shadow: 0 0 0 2px #3b82f6;
+}
+
+mark.insight-mark-active.insight-mark-pink {
+  background-color: var(--mark-pink-active);
+  box-shadow: 0 0 0 2px #ec4899;
 }

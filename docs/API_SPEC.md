@@ -1,6 +1,6 @@
 # InsightLog — REST API 상세 명세서
 
-- **버전:** v0.2.1
+- **버전:** v0.3.0
 - **최종 업데이트:** 2026-12-25
 - **Base URL:** `/api/v1` (로컬 백엔드: `http://localhost:8080`)
 - **관련 문서:** [PRD](PRD.md) · [ERD](ERD.md) · [하네스 규칙](HARNESS.md)
@@ -70,9 +70,12 @@
 | `404` | `BLOCK_NOT_FOUND` | `false` | 문단 블록 미존재 |
 | `404` | `HIGHLIGHT_NOT_FOUND` | `false` | 현재 사용자 소유의 하이라이트 미존재 |
 | `404` | `LIBRARY_ENTRY_NOT_FOUND` | `false` | 현재 사용자 소유의 서재 항목 미존재 |
+| `404` | `CATEGORY_NOT_FOUND` | `false` | 현재 사용자 소유의 카테고리 미존재 |
+| `404` | `NOTE_NOT_FOUND` | `false` | 현재 사용자 소유의 노트 미존재 (Step 7) |
 | `409` | `HIGHLIGHT_OVERLAP` | `false` | 동일 사용자·글·문단 내 기존 하이라이트와 오프셋 범위가 겹침 |
 | `409` | `HIGHLIGHT_CLIENT_KEY_CONFLICT` | `false` | 동일 `clientKey`가 이미 존재하나 `articleId`/`blockId`/`startOffset`/`endOffset`/`selectedText`가 다름 |
 | `409` | `LIBRARY_ENTRY_ALREADY_READER` | `false` | 이미 `READER` 상태인 서재 항목에 `promote` 호출 |
+| `409` | `CATEGORY_NAME_DUPLICATE` | `false` | 동일 사용자 내 중복 카테고리 이름 |
 | `412` | `HIGHLIGHT_VERSION_CONFLICT` | `false` | `If-Match` 버전과 현재 DB `version` 불일치 (`details.currentVersion` 포함) |
 | `413` | `URL_FETCH_TOO_LARGE` | `false` | 외부 URL 응답 본문이 2MiB 제한을 초과 |
 | `422` | `URL_NOT_ALLOWED_SSRF` | `false` | 비공개·루프백·링크로컬·메타데이터 IP 등 허용되지 않은 대상(리디렉션·iframe 포함) |
@@ -182,9 +185,11 @@
       "lastActivityAt": "2026-12-24T09:00:00+09:00"
     },
     "readingState": {
+      "categoryId": "1",
       "lastBlockId": "8",
       "readingStatus": "IN_PROGRESS",
-      "lastReadAt": "2026-12-24T09:00:00+09:00"
+      "lastReadAt": "2026-12-24T09:00:00+09:00",
+      "completedAt": null
     },
     "highlights": [
       {
@@ -235,6 +240,7 @@
     "startOffset": 3,
     "endOffset": 7,
     "selectedText": "매몰비용",
+    "colorCode": "YELLOW",
     "inlineMemo": "선택적 주석 (최대 1,000자)"
   }
   ```
@@ -243,6 +249,7 @@
   - `clientKey`: 필수, 1~64자 (클라이언트는 UUID v4 권장)
   - `startOffset`, `endOffset`: 필수 정수
   - `selectedText`: 필수, 비어 있지 않음
+  - `colorCode`: 선택(`YELLOW` | `GREEN` | `BLUE` | `PINK`, 기본값 `YELLOW`)
   - `inlineMemo`: 선택, `trim()` 후 빈 문자열이면 `null`로 정규화, 최대 1,000자
 - **처리 순서 (트랜잭션 내):**
   1. 아티클 노출 확인(`404 ARTICLE_NOT_FOUND`) 및 문단 조회·소속 확인(`404 BLOCK_NOT_FOUND`, `400 BLOCK_ARTICLE_MISMATCH`).
@@ -276,15 +283,18 @@
   ```
 
 ### 3.5 `PATCH /api/v1/highlights/{highlightId}`
-- **목적:** 하이라이트 주석(`inlineMemo`) 생성·수정·제거(주석만 제거)
+- **목적:** 하이라이트 주석(`inlineMemo`) 생성·수정·제거(주석만 제거) 및 색상(`colorCode`) 변경
 - **필수 헤더:** `If-Match: "1"` (누락 시 `428 IF_MATCH_REQUIRED`)
 - **요청 바디:**
   ```json
   {
-    "inlineMemo": "수정된 주석"
+    "inlineMemo": "수정된 주석",
+    "colorCode": "GREEN"
   }
   ```
-  - `inlineMemo`가 `null`이거나 공백만 있는 문자열이면 `null`로 저장해 **주석만 제거**한다(형광펜 표시는 유지).
+  - 두 필드 모두 선택적이며, 전달된 필드만 갱신한다.
+  - `{"colorCode": "GREEN"}`처럼 `inlineMemo` 키를 생략하면 기존 주석을 그대로 보존한다.
+  - `{"inlineMemo": null}` 또는 공백 문자열을 명시하면 형광펜 표시와 색상을 유지한 채 **주석만 제거**한다.
 - **처리 규칙:**
   1. 현재 사용자 소유 하이라이트 조회(`404 HIGHLIGHT_NOT_FOUND`).
   2. `If-Match` 파싱 및 현재 `version` 일치 검사 (불일치 시 `412 HIGHLIGHT_VERSION_CONFLICT` + `details.currentVersion`).
@@ -352,6 +362,7 @@
 - **목적:** 서재 목록 조회 및 통합 검색 (커서 페이징)
 - **쿼리 파라미터:**
   - `kind`: `ALL`(기본) | `READER` | `LINK`
+  - `categoryId`: 선택 커스텀 카테고리 ID (`user_article_states.category_id` 기준 `EXISTS` 필터)
   - `q`: 선택 검색어 (앞뒤 공백 제거, 빈 문자열은 전체 목록 취급)
   - `cursor`: 선택 커서 (1.4 규약)
   - `size`: 기본 `20`, 허용 범위 `1 ~ 50` (범위 밖은 `400 VALIDATION_ERROR`)
@@ -369,6 +380,9 @@
         "articleId": "2",
         "title": "기회비용과 매몰비용: 왜 합리적 인간도 손해를 붙잡는가",
         "defaultCategoryName": "경제",
+        "categoryId": "1",
+        "categoryName": "경제",
+        "categoryColorHex": "#2563EB",
         "sourceUrl": null,
         "sourceAuthor": null,
         "sourcePublishedAt": null,
@@ -423,3 +437,47 @@
   }
   ```
 - **실패 응답:** `413 URL_FETCH_TOO_LARGE`, `422 URL_NOT_ALLOWED_SSRF`, `422 URL_EXTRACT_FAILED`, `504 URL_FETCH_TIMEOUT` (기존 `LINK` 행은 손상 없이 유지).
+
+---
+
+## 6. Step 6 — 커스텀 카테고리 · 완독 토글 · Markdown 내보내기 (v0.3.0)
+
+### 6.1 `GET /api/v1/categories`
+- **목적:** 현재 사용자의 커스텀 카테고리 목록 조회 (`sort_order ASC, id ASC`, 순수 읽기)
+- **응답 `200 OK`:** `CategoryItem[]` (`{ id, name, colorHex, sortOrder }`)
+
+### 6.2 `POST /api/v1/categories`
+- **목적:** 커스텀 카테고리 생성
+- **요청 바디:** `{ "name": "심리학", "colorHex": "#0EA5E9", "sortOrder": 4 }` (`name`: trim 후 1~50자, `colorHex`: `^#[0-9A-Fa-f]{6}$`, `sortOrder`: 선택·기본 `0`)
+- **오류:** 이름 중복 시 `409 CATEGORY_NAME_DUPLICATE`
+- **응답 `201 Created`:** `CategoryItem`
+
+### 6.3 `PATCH /api/v1/categories/{categoryId}`
+- **목적:** 커스텀 카테고리 이름·색상·정렬 순서 수정
+- **요청 바디:** `{ "name"?, "colorHex"?, "sortOrder"? }` (전달된 필드만 갱신)
+- **오류:** 미존재 `404 CATEGORY_NOT_FOUND`, 이름 중복 `409 CATEGORY_NAME_DUPLICATE`
+- **응답 `200 OK`:** `CategoryItem`
+
+### 6.4 `DELETE /api/v1/categories/{categoryId}`
+- **목적:** 커스텀 카테고리 삭제 (`ON DELETE SET NULL`로 연결된 읽기 상태·노트·활동 로그의 `category_id` 자동 해제)
+- **오류:** 미존재 `404 CATEGORY_NOT_FOUND`
+- **응답:** `204 No Content`
+
+### 6.5 `PUT /api/v1/articles/{articleId}/category`
+- **목적:** 아티클의 사용자 커스텀 카테고리 지정 또는 해제(`categoryId: null`)
+- **요청 바디:** `{ "categoryId": "1" }` (해제 시 `{ "categoryId": null }`)
+- **처리 규칙:** `articleId` 노출 확인(`404 ARTICLE_NOT_FOUND`), `categoryId != null`일 때 소유 카테고리 존재 확인(`404 CATEGORY_NOT_FOUND`), `user_article_states` 행 확보(`READ_COMMITTED` + `acquireLock`) 후 `category_id` 갱신.
+- **응답 `200 OK`:** `{ "articleId": "2", "categoryId": "1" }`
+
+### 6.6 `PUT /api/v1/articles/{articleId}/reading-status`
+- **목적:** 아티클 완독 상태 전환 (`IN_PROGRESS` ↔ `COMPLETED`)
+- **요청 바디:** `{ "readingStatus": "COMPLETED" }`
+- **처리 규칙:** `user_article_states` 락 확보 후 상태 전환. `COMPLETED`로 전이될 때만 `completed_at = now`를 설정하고 `ARTICLE_COMPLETED` 학습 활동 로그를 기록한다(이미 `COMPLETED`이면 중복 로그를 남기지 않음). `IN_PROGRESS`로 되돌리면 `completed_at = null`.
+- **응답 `200 OK`:** `{ "articleId": "2", "readingStatus": "COMPLETED", "completedAt": "2026-12-25T10:00:00+09:00" }`
+
+### 6.7 `GET /api/v1/articles/{articleId}/export/markdown`
+- **목적:** 아티클 메타데이터·핵심 요약·생각 질문·원문 순서 하이라이트/주석·관련 자료를 Markdown 파일로 내보내기 (순수 읽기)
+- **응답 `200 OK`:**
+  - `Content-Type: text/markdown; charset=UTF-8`
+  - `Content-Disposition: attachment; filename="article-{articleId}.md"`
+  - 본문: UTF-8 Markdown 텍스트

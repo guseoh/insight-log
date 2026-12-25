@@ -1,5 +1,6 @@
 package com.insightlog.domain.highlight.dto;
 
+import com.insightlog.domain.highlight.entity.HighlightColor;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -23,6 +24,8 @@ public record CreateHighlightRequest(
 
         @NotBlank(message = "selectedText는 필수입니다.")
         String selectedText,
+
+        HighlightColor colorCode,
 
         String inlineMemo
 ) {

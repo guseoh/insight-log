@@ -1,6 +1,6 @@
 # InsightLog — 시스템 디자인 (대규모 트래픽·데이터 확장 설계)
 
-- **버전:** v0.2.1 (Step 2 중심 상세 설계 + Step 3~4 확장 경계)
+- **버전:** v0.3.0 (Step 2~6 설계 + Step 7 확장 경계)
 - **최종 업데이트:** 2026-12-25
 - **현재 런타임 스택:** Spring Boot 3.5 / Java 21 / JPA / QueryDSL / MySQL 8.0 / Next.js 16.5 (단일 로컬 구성 유지)
 - **관련 문서:** [PRD](PRD.md) · [API 명세서](API_SPEC.md) · [ERD](ERD.md) · [하네스 규칙](HARNESS.md) · [아키텍처 결정](DECISIONS_AND_PROGRESS.md)
@@ -304,6 +304,13 @@ sequenceDiagram
   - `UrlImportConcurrencyLimiter` (Bulkhead): 세마포어 기반 최대 8건 동시 수집으로 WAS 스레드 고갈 방지.
   - `LINK` → `READER` 승격: `findByIdAndUserIdForUpdate` 비관적 잠금으로 동일 `entryId` 유지 및 중복 승격(`409`) 방지.
   - 추후 동기 실행을 작업 큐/워커(`UrlImportQueuePort`, `202 Accepted` + 상태 조회)로 확장 가능.
+
+### 4.3 Step 6 — 학습 활동 로그 확장 경계 (`LearningActivityRecorderPort`)
+- **역할:** 하이라이트 생성(`HIGHLIGHT_CREATED`), 완독 전이(`ARTICLE_COMPLETED`) — 향후 Step 7 요약/메모 저장(`ARTICLE_SUMMARY_SAVED`, `DIRECT_MEMO_SAVED`) — 발생 시 `learning_activity_logs`에 KST `activity_date` 기준 이벤트를 기록한다.
+- **불변식:** `learning_activity_logs`는 `updated_at`이 없는 append-only 로그 테이블이므로 `BaseCreatedEntity`를 상속한다.
+- **MVP 어댑터:** `SyncLearningActivityRecorderAdapter` (동일 트랜잭션 내 동기 `INSERT`).
+- **확장 어댑터:** Transactional Outbox + Kafka / Redis Streams 비동기 이벤트 파이프라인으로 비즈니스 로직 수정 없이 교체할 수 있다.
+- **조회 최적화:** `idx_logs_user_date_category (user_id, activity_date, category_id)` 복합 인덱스를 활용해 Step 7 월간 캘린더 집계를 효율적으로 수행한다.
 
 ---
 

@@ -1,6 +1,6 @@
 # InsightLog — 제품 요구사항 정의서 (PRD)
 
-- **버전:** v0.2.1 (원문 읽기와 문장 주석 MVP)
+- **버전:** v0.3.0 (트랙 A: 카테고리·색상·완독·내보내기 + 통합 노트·캘린더)
 - **최종 업데이트:** 2026-12-25
 - **저장소:** https://github.com/guseoh/insight-log
 - **성격:** 개인 로컬 교양 독서·문장 주석·재방문 아카이브 (로컬 웹 우선, 추후 멀티유저·배포 확장 가능 구조)
@@ -35,13 +35,25 @@ InsightLog는 호기심을 따라 **인문학·철학·심리학·사회학·정
 | **URL 가져오기 & 링크 카드 (Step 4)** | 공개 HTTP(S) URL 정규화 및 SHA-256 중복 감지, 2MiB·10초 제한 본문 추출, 리디렉션 매 홉 SSRF 재검사, 네이버 블로그 모바일/iframe 1회 추적 전처리, 추출 실패 시 재시도 또는 `LINK` 카드 저장, 추후 본문 확보 시 동일 `entryId`로 `READER` 승격 |
 | **마감 & 검증 (Step 5)** | 360px 모바일 반응형, 키보드 접근성, 입력 보존·412 충돌 안내 UI, 7개 E2E 출시 검증 과제 통과 |
 
-### 2.2 후속 범위 (Post-MVP — 1주 실사용 후 도입 판단)
-- 아티클 마크다운 요약 에디터, 독립 직접 메모, 학습 캘린더, 커스텀 카테고리 분류 UI
-- 다문단 일괄 표시 및 다중 색상(`GREEN`, `BLUE`, `PINK` UI 노출)
-- Markdown 내보내기, 원문 전체 전문 검색, 선택 문장 LLM 설명, AI 자동 생성·추천
+### 2.2 v0.3 확장 범위 — 트랙 A (In-Scope · Step 6~7, DDL 변경 없음)
+
+기존 `01_schema.sql`에 보존된 3개 테이블(`categories`, `notes`, `learning_activity_logs`)과 기존 컬럼(`user_article_states.category_id`, `reading_status`, `completed_at`, `highlights.color_code`)을 그대로 활용해 개인 교양 아카이브의 핵심 확장 기능을 추가한다.
+
+| Step | 영역 | 포함 기능 |
+| :--- | :--- | :--- |
+| **Step 6** | **커스텀 카테고리** | 카테고리 CRUD(`/api/v1/categories`), 아티클별 카테고리 지정/해제, 서재 카테고리 필터(`?categoryId=`), 카테고리 삭제 시 연결 해제(`ON DELETE SET NULL`) |
+| **Step 6** | **아티클 완독 토글** | 읽기 상태 전환(`IN_PROGRESS` ↔ `COMPLETED`), 최초/재진입 완독 시 `completed_at` 기록 및 `ARTICLE_COMPLETED` 활동 로그 적재 |
+| **Step 6** | **4색 하이라이트** | 생성·수정 시 `YELLOW`, `GREEN`, `BLUE`, `PINK` 선택 및 색상 변경(주석 보존 PATCH), 생성 시 `HIGHLIGHT_CREATED` 활동 로그 적재 |
+| **Step 6** | **Markdown 내보내기** | 리더 화면에서 글 메타데이터 + 핵심 요약 + 생각 질문 + 원문 순서 하이라이트/주석 + 관련 자료를 `.md` 파일로 다운로드 |
+| **Step 7** | **통합 노트 (예정)** | 아티클 요약(`ARTICLE_SUMMARY`) 및 독립 직접 메모(`DIRECT_MEMO`) CRUD, `/notes` 화면, `ARTICLE_SUMMARY_SAVED` / `DIRECT_MEMO_SAVED` 활동 로그 |
+| **Step 7** | **학습 캘린더 (예정)** | 월별 학습 활동 집계(`GET /api/v1/calendar?month=YYYY-MM`) 및 `/calendar` UI |
+
+### 2.3 후속 범위 (Post-v0.3)
+- 다문단 일괄 표시
+- 원문 전체 전문 검색, 선택 문장 LLM 설명, AI 자동 생성·추천
 - 회원가입·로그인·멀티유저 인증 및 클라우드 배포
 
-> **DB 보존 원칙:** 후속 단계용 테이블 3개(`categories`, `notes`, `learning_activity_logs`)와 시드 데이터는 삭제하지 않고 [01_schema.sql](../docker/mysql/init/01_schema.sql)에 그대로 보존한다.
+> **DB 보존 원칙:** [01_schema.sql](../docker/mysql/init/01_schema.sql)의 기존 9개 테이블 구조를 그대로 유지하며(Flyway 미도입, DDL 변경 없음), Step 6~7에서 `categories`, `notes`, `learning_activity_logs` 3개 테이블을 활성화한다.
 
 ---
 

@@ -4,6 +4,8 @@ import com.insightlog.domain.article.entity.Article;
 import com.insightlog.domain.article.entity.UserArticleState;
 import com.insightlog.domain.article.repository.ArticleRepository;
 import com.insightlog.domain.article.repository.UserArticleStateRepository;
+import com.insightlog.domain.category.entity.Category;
+import com.insightlog.domain.category.repository.CategoryRepository;
 import com.insightlog.domain.library.dto.HighlightMatchItem;
 import com.insightlog.domain.library.dto.LibraryEntryKindFilter;
 import com.insightlog.domain.library.dto.LibrarySearchItem;
@@ -44,11 +46,13 @@ public class LibraryQueryService {
     private final LibrarySearchPort librarySearchPort;
     private final ArticleRepository articleRepository;
     private final UserArticleStateRepository userArticleStateRepository;
+    private final CategoryRepository categoryRepository;
 
     /**
-     * 필터·검색어·커서를 기반으로 서재 카드 목록 페이지를 조회한다.
+     * 필터·카테고리·검색어·커서를 기반으로 서재 카드 목록 페이지를 조회한다.
      *
      * @param kind 유형 필터({@code ALL}, {@code READER}, {@code LINK})
+     * @param categoryId 선택 커스텀 카테고리 ID
      * @param rawQuery 선택 검색어
      * @param rawCursor 선택 커서 문자열
      * @param size 페이지 크기(1~50)
@@ -56,6 +60,7 @@ public class LibraryQueryService {
      */
     public LibrarySearchResponse search(
             LibraryEntryKindFilter kind,
+            Long categoryId,
             String rawQuery,
             String rawCursor,
             int size
@@ -76,6 +81,7 @@ public class LibraryQueryService {
         List<LibraryEntry> fetched = librarySearchPort.findPage(
                 userId,
                 effectiveKind,
+                categoryId,
                 keyword,
                 cursor,
                 size + 1
@@ -97,11 +103,23 @@ public class LibraryQueryService {
                 : articleRepository.findAllByIdIn(articleIds).stream()
                 .collect(Collectors.toMap(Article::getId, Article::getDefaultCategoryName));
 
-        Map<Long, Long> lastBlockByArticleId = articleIds.isEmpty()
-                ? Map.of()
-                : userArticleStateRepository.findAllByUserIdAndArticleIdIn(userId, articleIds).stream()
+        List<UserArticleState> states = articleIds.isEmpty()
+                ? List.of()
+                : userArticleStateRepository.findAllByUserIdAndArticleIdIn(userId, articleIds);
+
+        Map<Long, Long> lastBlockByArticleId = states.stream()
                 .filter(state -> state.getLastBlockId() != null)
                 .collect(Collectors.toMap(UserArticleState::getArticleId, UserArticleState::getLastBlockId));
+
+        Map<Long, Long> categoryIdByArticleId = states.stream()
+                .filter(state -> state.getCategoryId() != null)
+                .collect(Collectors.toMap(UserArticleState::getArticleId, UserArticleState::getCategoryId));
+
+        Set<Long> categoryIds = Set.copyOf(categoryIdByArticleId.values());
+        Map<Long, Category> categoryById = categoryIds.isEmpty()
+                ? Map.of()
+                : categoryRepository.findAllByUserIdAndIdIn(userId, categoryIds).stream()
+                .collect(Collectors.toMap(Category::getId, category -> category));
 
         Map<Long, Long> highlightCountByArticleId = librarySearchPort.countHighlightsByArticleIds(userId, articleIds);
 
@@ -113,6 +131,8 @@ public class LibraryQueryService {
         List<LibrarySearchItem> items = pageEntries.stream()
                 .map(entry -> {
                     Long articleId = entry.getArticleId();
+                    Long assignedCategoryId = articleId == null ? null : categoryIdByArticleId.get(articleId);
+                    Category assignedCategory = assignedCategoryId == null ? null : categoryById.get(assignedCategoryId);
                     boolean matchedInTitle = lowerKeyword != null
                             && entry.getTitle().toLowerCase(Locale.ROOT).contains(lowerKeyword);
                     List<HighlightMatchItem> matches = articleId == null
@@ -125,6 +145,9 @@ public class LibraryQueryService {
                             articleId,
                             entry.getTitle(),
                             articleId == null ? null : categoryByArticleId.get(articleId),
+                            assignedCategory == null ? null : assignedCategory.getId(),
+                            assignedCategory == null ? null : assignedCategory.getName(),
+                            assignedCategory == null ? null : assignedCategory.getColorHex(),
                             entry.getSourceUrl(),
                             entry.getSourceAuthor(),
                             entry.getSourcePublishedAt(),

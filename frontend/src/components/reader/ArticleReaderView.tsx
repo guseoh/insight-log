@@ -11,14 +11,24 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
+  assignArticleCategory,
   createHighlight,
   createSeedLibraryEntry,
   deleteHighlight,
+  exportArticleMarkdown,
   fetchArticleDetail,
+  fetchCategories,
+  patchHighlight,
   toApiError,
+  updateArticleReadingStatus,
   updateHighlightMemo,
 } from "@/lib/api/client";
-import type { ArticleDetailResponse, HighlightItem } from "@/lib/api/types";
+import type {
+  ArticleDetailResponse,
+  CategoryItem,
+  HighlightColor,
+  HighlightItem,
+} from "@/lib/api/types";
 import {
   resolveSingleBlockSelection,
   type ParagraphSelection,
@@ -38,21 +48,26 @@ export function ArticleReaderView() {
   const fallbackQuote = searchParams.get("quote");
 
   const [detail, setDetail] = useState<ArticleDetailResponse | null>(null);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [highlights, setHighlights] = useState<HighlightItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingSelection, setPendingSelection] = useState<ParagraphSelection | null>(null);
+  const [pendingColor, setPendingColor] = useState<HighlightColor>("YELLOW");
   const [pendingClientKey, setPendingClientKey] = useState<string | null>(null);
   const [savingHighlight, setSavingHighlight] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
+  const [memoPanelRevision, setMemoPanelRevision] = useState(0);
   const [memoBusy, setMemoBusy] = useState(false);
   const [memoError, setMemoError] = useState<string | null>(null);
   const [versionConflict, setVersionConflict] = useState(false);
   const [savingToLibrary, setSavingToLibrary] = useState(false);
+  const [updatingState, setUpdatingState] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const blockElementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const blockTextByIdRef = useRef<Map<string, string>>(new Map());
@@ -134,10 +149,14 @@ export function ArticleReaderView() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchArticleDetail(articleId)
-      .then((response) => {
+    Promise.all([
+      fetchArticleDetail(articleId),
+      fetchCategories().catch(() => [] as CategoryItem[]),
+    ])
+      .then(([response, categoryList]) => {
         if (!cancelled) {
           setLoadError(null);
+          setCategories(categoryList);
           applyArticleResponse(response, true);
         }
       })
@@ -224,6 +243,7 @@ export function ArticleReaderView() {
         startOffset: pendingSelection.startOffset,
         endOffset: pendingSelection.endOffset,
         selectedText: pendingSelection.selectedText,
+        colorCode: pendingColor,
         inlineMemo: null,
       });
       setHighlights((prev) => {
@@ -263,6 +283,30 @@ export function ArticleReaderView() {
     }
   };
 
+  const handleChangeHighlightColor = async (color: HighlightColor) => {
+    if (!activeHighlight) return;
+    setMemoBusy(true);
+    setMemoError(null);
+    setVersionConflict(false);
+    try {
+      const updated = await patchHighlight(activeHighlight.id, activeHighlight.version, {
+        colorCode: color,
+      });
+      setHighlights((prev) =>
+        sortHighlights(prev.map((item) => (item.id === updated.id ? updated : item))),
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setMemoError(err.message);
+        setVersionConflict(err.status === 412);
+      } else {
+        setMemoError("색상을 변경하지 못했습니다.");
+      }
+    } finally {
+      setMemoBusy(false);
+    }
+  };
+
   const handleSaveMemo = async (rawMemo: string) => {
     if (!activeHighlight) return;
     setMemoBusy(true);
@@ -296,6 +340,7 @@ export function ArticleReaderView() {
       setHighlights((prev) =>
         sortHighlights(prev.map((item) => (item.id === updated.id ? updated : item))),
       );
+      setMemoPanelRevision((prev) => prev + 1);
     } catch (err) {
       if (err instanceof ApiError) {
         setMemoError(err.message);
@@ -334,8 +379,101 @@ export function ArticleReaderView() {
     await reloadArticle(true, false);
     setMemoError(null);
     setVersionConflict(false);
+    setMemoPanelRevision((prev) => prev + 1);
     if (keepId) {
       setActiveHighlightId(keepId);
+    }
+  };
+
+  const handleAssignCategory = async (categoryId: string | null) => {
+    if (!detail || updatingState) return;
+    setUpdatingState(true);
+    setNotice(null);
+    try {
+      const updated = await assignArticleCategory(articleId, categoryId);
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              readingState: prev.readingState
+                ? { ...prev.readingState, categoryId: updated.categoryId }
+                : {
+                    categoryId: updated.categoryId,
+                    lastBlockId: null,
+                    readingStatus: "IN_PROGRESS",
+                    lastReadAt: new Date().toISOString(),
+                    completedAt: null,
+                  },
+            }
+          : prev,
+      );
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError ? err.message : "카테고리를 지정하지 못했습니다.",
+      );
+    } finally {
+      setUpdatingState(false);
+    }
+  };
+
+  const handleToggleReadingStatus = async () => {
+    if (!detail || updatingState) return;
+    const currentStatus = detail.readingState?.readingStatus ?? "IN_PROGRESS";
+    const nextStatus = currentStatus === "COMPLETED" ? "IN_PROGRESS" : "COMPLETED";
+    setUpdatingState(true);
+    setNotice(null);
+    try {
+      const updated = await updateArticleReadingStatus(articleId, nextStatus);
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              readingState: prev.readingState
+                ? {
+                    ...prev.readingState,
+                    readingStatus: updated.readingStatus,
+                    completedAt: updated.completedAt,
+                  }
+                : {
+                    categoryId: null,
+                    lastBlockId: null,
+                    readingStatus: updated.readingStatus,
+                    lastReadAt: updated.completedAt ?? new Date().toISOString(),
+                    completedAt: updated.completedAt,
+                  },
+            }
+          : prev,
+      );
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError ? err.message : "읽기 상태를 변경하지 못했습니다.",
+      );
+    } finally {
+      setUpdatingState(false);
+    }
+  };
+
+  const handleExportMarkdown = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setNotice(null);
+    try {
+      const markdown = await exportArticleMarkdown(articleId);
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `article-${articleId}.md`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError ? err.message : "Markdown 파일을 내보내지 못했습니다.",
+      );
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -418,8 +556,16 @@ export function ArticleReaderView() {
         <ArticleReaderHeader
           article={detail.article}
           libraryEntry={detail.libraryEntry}
+          categories={categories}
+          selectedCategoryId={detail.readingState?.categoryId ?? null}
+          readingStatus={detail.readingState?.readingStatus ?? "IN_PROGRESS"}
           savingToLibrary={savingToLibrary}
+          updatingState={updatingState}
+          exporting={exporting}
           onAddToLibrary={() => void handleAddToLibrary()}
+          onAssignCategory={(categoryId) => void handleAssignCategory(categoryId)}
+          onToggleReadingStatus={() => void handleToggleReadingStatus()}
+          onExportMarkdown={() => void handleExportMarkdown()}
         />
 
         {notice ? (
@@ -469,8 +615,10 @@ export function ArticleReaderView() {
       {pendingSelection ? (
         <HighlightActionBar
           selection={pendingSelection}
+          selectedColor={pendingColor}
           saving={savingHighlight}
           errorMessage={createError}
+          onSelectColor={setPendingColor}
           onSave={() => void handleSaveHighlight()}
           onCancel={() => {
             setPendingSelection(null);
@@ -483,11 +631,12 @@ export function ArticleReaderView() {
 
       {activeHighlight ? (
         <HighlightMemoPanel
-          key={`${activeHighlight.id}-${activeHighlight.version}`}
+          key={`${activeHighlight.id}-${memoPanelRevision}`}
           highlight={activeHighlight}
           busy={memoBusy}
           errorMessage={memoError}
           versionConflict={versionConflict}
+          onChangeColor={(color) => void handleChangeHighlightColor(color)}
           onSaveMemo={(memo) => void handleSaveMemo(memo)}
           onRemoveMemoOnly={() => void handleRemoveMemoOnly()}
           onDeleteHighlight={() => void handleDeleteHighlight()}

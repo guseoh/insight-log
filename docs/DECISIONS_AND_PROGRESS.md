@@ -1,7 +1,7 @@
 # InsightLog — 아키텍처 결정사항 및 프로젝트 진행 현황
 
 - **저장소:** https://github.com/guseoh/insight-log
-- **문서 버전:** v0.2.1 (원문 읽기와 문장 주석 MVP 확정 및 스키마 보완 반영)
+- **문서 버전:** v0.3.0 (트랙 A Step 6 완료 · Step 7 진행 예정)
 - **최종 업데이트:** 2026-12-25
 - **프로젝트 성격:** 개인 로컬 교양 독서·문장 주석·재방문 아카이브 (로컬 웹 우선, 추후 배포 확장 가능 구조)
 
@@ -106,3 +106,5 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | **Step 3. 서재 검색 & 재방문** | POST/GET /library/entries(seed, 커서 페이징, 2-쿼리 통합 검색), 서재 UI, 원문 구절 점프 및 위치 유실 폴백 | **완료** | 백엔드 24/24 테스트(커서 코덱·동시성 `[201,200]`·2-쿼리 글당 1카드/원문 순서·`EXPLAIN` 무 Filesort), 프론트엔드 lint/tsc/build(`/library`) 통과 |
 | **Step 4. URL 가져오기 & 링크 카드** | URL 정규화·SHA-256 해시, 공개 주소/리디렉션 SSRF 방어, 2MiB/10초 제한 추출, 네이버 블로그 전처리, LINK→READER 승격 | **완료** | 백엔드 54/54 테스트(SSRF/리디렉션/2MiB/타임아웃/네이버 1회 iframe/비-트랜잭션 수집/동일 `entryId` 승격), 프론트엔드 lint/tsc/build 통과 |
 | **Step 5. 마감 & 1주 실사용 검증** | 360px 반응형·키보드 문단 구절 선택 접근성, 장애 복구 UI(입력 유지·412 충돌 안내), 1주 사용 후 캘린더·요약·LLM 도입 판단 | **완료 (MVP v0.2.1 전체 완료)** | 클린 빌드 백엔드 **54/54** · 프론트엔드 lint/tsc/build **0 에러**, 브라우저 실기동 E2E-1/2/4/5/6/7(360px 무오버플로) 및 E2E-3(통합 테스트) 통과 |
+| **Step 6. 카테고리·4색·완독·내보내기 (v0.3 트랙 A)** | DDL 변경 없이 `categories`, `learning_activity_logs` 활성화: 카테고리 CRUD/지정/서재 필터, 완독 토글(`ARTICLE_COMPLETED`), 4색 하이라이트(`YELLOW`/`GREEN`/`BLUE`/`PINK`) 및 주석 보존 PATCH, Markdown 내보내기 | **완료** | 백엔드 **57/57**(`Step6TrackAIntegrationTest` 포함, `ddl-auto: validate`) · 프론트엔드 lint/tsc/build **0 에러**, `LearningActivityRecorderPort` 확장 경계 도입 |
+| **Step 7. 통합 노트 & 학습 캘린더 (v0.3 트랙 A)** | `notes`(`ARTICLE_SUMMARY`/`DIRECT_MEMO`) CRUD 및 `/notes` 화면, 월별 학습 활동 집계(`GET /api/v1/calendar?month=YYYY-MM`) 및 `/calendar` 화면 | **예정** | `LearningActivityLogRepository`·`CategoryRepository` 재사용 |

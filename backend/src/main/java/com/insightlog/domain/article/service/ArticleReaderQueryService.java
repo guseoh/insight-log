@@ -78,9 +78,11 @@ public class ArticleReaderQueryService {
 
         ReadingStateSummary readingState = userArticleStateRepository.findByUserIdAndArticleId(userId, articleId)
                 .map(state -> new ReadingStateSummary(
+                        state.getCategoryId(),
                         state.getLastBlockId(),
                         state.getReadingStatus(),
-                        KstTimeConverter.toOffsetDateTime(state.getLastReadAt())
+                        KstTimeConverter.toOffsetDateTime(state.getLastReadAt()),
+                        state.getCompletedAt() == null ? null : KstTimeConverter.toOffsetDateTime(state.getCompletedAt())
                 ))
                 .orElse(null);
 

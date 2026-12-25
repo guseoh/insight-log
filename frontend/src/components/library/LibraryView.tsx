@@ -7,8 +7,19 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ApiError, fetchLibraryEntries, toApiError } from "@/lib/api/client";
-import type { LibraryEntryItem, LibraryEntryKindFilter, LibrarySearchItem } from "@/lib/api/types";
+import {
+  ApiError,
+  fetchCategories,
+  fetchLibraryEntries,
+  toApiError,
+} from "@/lib/api/client";
+import type {
+  CategoryItem,
+  LibraryEntryItem,
+  LibraryEntryKindFilter,
+  LibrarySearchItem,
+} from "@/lib/api/types";
+import { CategoryManagerPanel } from "./CategoryManagerPanel";
 import { LibraryCard } from "./LibraryCard";
 import { UrlImportForm } from "./UrlImportForm";
 
@@ -20,6 +31,8 @@ const KIND_TABS: Array<{ value: LibraryEntryKindFilter; label: string }> = [
 
 export function LibraryView() {
   const [kind, setKind] = useState<LibraryEntryKindFilter>("ALL");
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [inputQuery, setInputQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
 
@@ -32,12 +45,17 @@ export function LibraryView() {
   const [error, setError] = useState<ApiError | null>(null);
 
   const runSearch = useCallback(
-    async (targetKind: LibraryEntryKindFilter, targetQuery: string) => {
+    async (
+      targetKind: LibraryEntryKindFilter,
+      targetCategoryId: string | null,
+      targetQuery: string,
+    ) => {
       setLoading(true);
       setError(null);
       try {
         const response = await fetchLibraryEntries({
           kind: targetKind,
+          categoryId: targetCategoryId,
           q: targetQuery,
           size: 20,
         });
@@ -55,7 +73,23 @@ export function LibraryView() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchLibraryEntries({ kind, q: submittedQuery, size: 20 })
+    fetchCategories()
+      .then((list) => {
+        if (!cancelled) {
+          setCategories(list);
+        }
+      })
+      .catch(() => {
+        // 카테고리 조회 실패 시 필터 없이 서재 목록만 표시한다.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLibraryEntries({ kind, categoryId: selectedCategoryId, q: submittedQuery, size: 20 })
       .then((response) => {
         if (!cancelled) {
           setItems(response.items);
@@ -77,7 +111,7 @@ export function LibraryView() {
     return () => {
       cancelled = true;
     };
-  }, [kind, submittedQuery]);
+  }, [kind, selectedCategoryId, submittedQuery]);
 
   const handleKindChange = (nextKind: LibraryEntryKindFilter) => {
     if (nextKind === kind) return;
@@ -86,11 +120,18 @@ export function LibraryView() {
     setKind(nextKind);
   };
 
+  const handleCategoryChange = (nextCategoryId: string | null) => {
+    if (nextCategoryId === selectedCategoryId) return;
+    setLoading(true);
+    setError(null);
+    setSelectedCategoryId(nextCategoryId);
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = inputQuery.trim();
     if (trimmed === submittedQuery) {
-      void runSearch(kind, trimmed);
+      void runSearch(kind, selectedCategoryId, trimmed);
       return;
     }
     setLoading(true);
@@ -114,6 +155,7 @@ export function LibraryView() {
     try {
       const response = await fetchLibraryEntries({
         kind,
+        categoryId: selectedCategoryId,
         q: submittedQuery,
         cursor: nextCursor,
         size: 20,
@@ -141,7 +183,19 @@ export function LibraryView() {
         </p>
       </header>
 
-      <UrlImportForm onSuccess={() => void runSearch(kind, submittedQuery)} />
+      <UrlImportForm onSuccess={() => void runSearch(kind, selectedCategoryId, submittedQuery)} />
+
+      <CategoryManagerPanel
+        categories={categories}
+        onChanged={(next, deletedId) => {
+          setCategories(next);
+          if (deletedId && selectedCategoryId === deletedId) {
+            setSelectedCategoryId(null);
+          } else if (deletedId) {
+            void runSearch(kind, selectedCategoryId, submittedQuery);
+          }
+        }}
+      />
 
       <form onSubmit={handleSubmit} role="search" className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
@@ -198,6 +252,44 @@ export function LibraryView() {
         })}
       </div>
 
+      {categories.length > 0 ? (
+        <div role="group" aria-label="카테고리 필터" className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleCategoryChange(null)}
+            className={`rounded-full px-3 py-1 text-xs transition-colors ${
+              selectedCategoryId === null
+                ? "bg-zinc-800 font-medium text-white"
+                : "border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            모든 카테고리
+          </button>
+          {categories.map((category) => {
+            const active = selectedCategoryId === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => handleCategoryChange(category.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition-colors ${
+                  active
+                    ? "bg-zinc-800 font-medium text-white"
+                    : "border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: category.colorHex }}
+                />
+                {category.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       {error ? (
         <section
           role="alert"
@@ -206,7 +298,7 @@ export function LibraryView() {
           <p>{error.message}</p>
           <button
             type="button"
-            onClick={() => void runSearch(kind, submittedQuery)}
+            onClick={() => void runSearch(kind, selectedCategoryId, submittedQuery)}
             className="rounded-lg bg-red-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-800"
           >
             다시 시도
@@ -245,7 +337,14 @@ export function LibraryView() {
                 setItems((prev) =>
                   prev.map((current) =>
                     current.entryId === updated.entryId
-                      ? { ...updated, matchedInTitle: current.matchedInTitle, matches: current.matches }
+                      ? {
+                          ...updated,
+                          categoryId: current.categoryId,
+                          categoryName: current.categoryName,
+                          categoryColorHex: current.categoryColorHex,
+                          matchedInTitle: current.matchedInTitle,
+                          matches: current.matches,
+                        }
                       : current,
                   ),
                 );

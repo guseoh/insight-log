@@ -1,9 +1,14 @@
 package com.insightlog.domain.highlight.service;
 
+import com.insightlog.domain.activity.entity.ActivityTargetType;
+import com.insightlog.domain.activity.entity.ActivityType;
+import com.insightlog.domain.activity.port.LearningActivityRecorderPort;
 import com.insightlog.domain.article.entity.Article;
 import com.insightlog.domain.article.entity.ArticleBlock;
+import com.insightlog.domain.article.entity.UserArticleState;
 import com.insightlog.domain.article.policy.PublishedArticleBlockLookup;
 import com.insightlog.domain.article.policy.PublishedArticleBlockLookup.PublishedArticleBlock;
+import com.insightlog.domain.article.repository.UserArticleStateRepository;
 import com.insightlog.domain.highlight.dto.CreateHighlightRequest;
 import com.insightlog.domain.highlight.dto.HighlightResponse;
 import com.insightlog.domain.highlight.dto.HighlightResponse.CreateHighlightResult;
@@ -49,6 +54,8 @@ public class HighlightCommandService {
     private final HighlightOffsetValidator highlightOffsetValidator;
     private final LibraryActivitySyncPort libraryActivitySyncPort;
     private final IfMatchVersionParser ifMatchVersionParser;
+    private final UserArticleStateRepository userArticleStateRepository;
+    private final LearningActivityRecorderPort learningActivityRecorderPort;
 
     /**
      * 단일 문단 하이라이트(및 선택적 주석)를 생성하거나 동일 {@code clientKey} 요청을 멱등 반환한다.
@@ -104,10 +111,24 @@ public class HighlightCommandService {
                 request.startOffset(),
                 request.endOffset(),
                 request.selectedText(),
+                request.colorCode(),
                 normalizedMemo
         ));
 
         libraryActivitySyncPort.ensureSeedEntryAndTouch(userId, articleId, article.getTitle(), now);
+
+        Long categoryId = userArticleStateRepository.findByUserIdAndArticleId(userId, articleId)
+                .map(UserArticleState::getCategoryId)
+                .orElse(null);
+        learningActivityRecorderPort.record(
+                userId,
+                now.toLocalDate(),
+                ActivityType.HIGHLIGHT_CREATED,
+                ActivityTargetType.ARTICLE,
+                articleId,
+                categoryId
+        );
+
         return new CreateHighlightResult(HighlightResponse.from(saved), true);
     }
 
@@ -138,8 +159,13 @@ public class HighlightCommandService {
             );
         }
 
-        String normalizedMemo = highlightOffsetValidator.normalizeMemo(request.inlineMemo());
-        highlight.updateMemo(normalizedMemo);
+        if (request.isInlineMemoPresent()) {
+            String normalizedMemo = highlightOffsetValidator.normalizeMemo(request.getInlineMemo());
+            highlight.updateMemo(normalizedMemo);
+        }
+        if (request.getColorCode() != null) {
+            highlight.updateColor(request.getColorCode());
+        }
         Highlight flushed = highlightRepository.saveAndFlush(highlight);
 
         libraryActivitySyncPort.touchIfExists(userId, flushed.getArticleId(), now);

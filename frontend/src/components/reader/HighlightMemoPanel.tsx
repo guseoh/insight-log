@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * 선택된 하이라이트의 주석 생성·수정·주석만 제거·표시 전체 삭제를 담당하는 패널 컴포넌트.
+ * 선택된 하이라이트의 색상 변경, 주석 생성·수정·주석만 제거·표시 전체 삭제를 담당하는 패널 컴포넌트.
  * 저장 실패 시 입력값을 보존하고, {@code 412} 버전 충돌 시 최신 내용 다시 불러오기 복구 동선을 제공한다.
  */
 
 import { useState } from "react";
-import type { HighlightItem } from "@/lib/api/types";
+import type { HighlightColor, HighlightItem } from "@/lib/api/types";
+import { getHighlightBgVar, HIGHLIGHT_COLOR_OPTIONS } from "@/lib/highlight/colors";
 
 const MAX_MEMO_LENGTH = 1000;
 
@@ -15,6 +16,7 @@ interface HighlightMemoPanelProps {
   busy: boolean;
   errorMessage: string | null;
   versionConflict: boolean;
+  onChangeColor: (color: HighlightColor) => void;
   onSaveMemo: (memo: string) => void;
   onRemoveMemoOnly: () => void;
   onDeleteHighlight: () => void;
@@ -27,6 +29,7 @@ export function HighlightMemoPanel({
   busy,
   errorMessage,
   versionConflict,
+  onChangeColor,
   onSaveMemo,
   onRemoveMemoOnly,
   onDeleteHighlight,
@@ -51,7 +54,10 @@ export function HighlightMemoPanel({
     >
       <div className="mx-auto max-w-[680px] space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <blockquote className="line-clamp-2 rounded bg-[var(--mark-yellow)] px-1.5 py-0.5 text-sm text-[var(--ink-primary)]">
+          <blockquote
+            className="line-clamp-2 rounded px-1.5 py-0.5 text-sm text-[var(--ink-primary)]"
+            style={{ backgroundColor: getHighlightBgVar(highlight.colorCode) }}
+          >
             “{highlight.selectedText}”
           </blockquote>
           <button
@@ -61,6 +67,32 @@ export function HighlightMemoPanel({
           >
             닫기
           </button>
+        </div>
+
+        <div className="flex items-center gap-2" role="radiogroup" aria-label="형광펜 색상 변경">
+          <span className="text-xs text-[var(--ink-muted)]">색상</span>
+          {HIGHLIGHT_COLOR_OPTIONS.map((option) => {
+            const active = option.value === highlight.colorCode;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                disabled={busy}
+                aria-checked={active}
+                aria-label={option.label}
+                onClick={() => {
+                  if (!active) {
+                    onChangeColor(option.value);
+                  }
+                }}
+                style={{ backgroundColor: option.swatchHex }}
+                className={`h-5 w-5 rounded-full transition-transform disabled:opacity-50 ${
+                  active ? "scale-110 ring-2 ring-zinc-900 ring-offset-1" : "opacity-75 hover:opacity-100"
+                }`}
+              />
+            );
+          })}
         </div>
 
         <div className="space-y-1.5">

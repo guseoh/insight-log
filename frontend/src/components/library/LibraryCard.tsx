@@ -52,7 +52,18 @@ export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
           >
             {isReader ? "리더" : "링크"}
           </span>
-          {item.defaultCategoryName ? <span>{item.defaultCategoryName}</span> : null}
+          {item.categoryName && item.categoryColorHex ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-primary)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: item.categoryColorHex }}
+              />
+              {item.categoryName}
+            </span>
+          ) : item.defaultCategoryName ? (
+            <span>{item.defaultCategoryName}</span>
+          ) : null}
           {isReader ? <span>· 표시 {item.highlightCount}개</span> : null}
           {item.matchedInTitle ? (
             <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">

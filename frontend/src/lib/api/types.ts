@@ -92,9 +92,29 @@ export interface LibraryEntrySummary {
 }
 
 export interface ReadingStateSummary {
+  categoryId: string | null;
   lastBlockId: string | null;
   readingStatus: ReadingStatus;
   lastReadAt: string;
+  completedAt: string | null;
+}
+
+export interface CategoryItem {
+  id: string;
+  name: string;
+  colorHex: string;
+  sortOrder: number;
+}
+
+export interface ArticleCategoryResponse {
+  articleId: string;
+  categoryId: string | null;
+}
+
+export interface ArticleReadingStatusResponse {
+  articleId: string;
+  readingStatus: ReadingStatus;
+  completedAt: string | null;
 }
 
 export interface HighlightItem {
@@ -131,6 +151,7 @@ export interface CreateHighlightRequest {
   startOffset: number;
   endOffset: number;
   selectedText: string;
+  colorCode?: HighlightColor;
   inlineMemo: string | null;
 }
 
@@ -169,6 +190,9 @@ export interface HighlightMatchItem {
 }
 
 export interface LibrarySearchItem extends LibraryEntryItem {
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryColorHex: string | null;
   matchedInTitle: boolean;
   matches: HighlightMatchItem[];
 }
