@@ -258,3 +258,26 @@ export interface CalendarResponse {
   totalActivities: number;
   days: CalendarDaySummary[];
 }
+
+export interface CreateCuratedArticleRequest {
+  title: string;
+  subtitle?: string | null;
+  defaultCategoryName: string;
+  status?: "DRAFT" | "SCHEDULED" | "PUBLISHED";
+  publishDate?: string | null;
+  estimatedReadMinutes?: number;
+  blocks: Array<{ blockType: BlockType; contentText: string }>;
+  keyTakeaways?: string[];
+  reflectionPrompts?: string[];
+  relatedResources?: RelatedResource[];
+}
+
+export interface CreateCuratedArticleResponse {
+  id: string;
+  title: string;
+  defaultCategoryName: string;
+  status: "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+  publishDate: string | null;
+  estimatedReadMinutes: number;
+  blockCount: number;
+}

@@ -10,6 +10,8 @@ import type {
   ArticleSummaryNoteResponse,
   CalendarResponse,
   CategoryItem,
+  CreateCuratedArticleRequest,
+  CreateCuratedArticleResponse,
   CreateHighlightRequest,
   CreateLibraryEntryResponse,
   HighlightColor,
@@ -549,4 +551,17 @@ export type Passage = import("./types").RecentHighlight & { color: string };
 
 export async function fetchPassages(revisit = false) {
   return (await requestJson<Passage[]>("/api/v1/archive/passages?revisit=" + revisit)).data;
+}
+
+/**
+ * 데일리 큐레이션 아티클(Dots 붙여넣기 포함)을 생성·발행한다.
+ */
+export async function createCuratedArticle(
+  payload: CreateCuratedArticleRequest,
+): Promise<CreateCuratedArticleResponse> {
+  const { data } = await requestJson<CreateCuratedArticleResponse>("/api/v1/admin/articles", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return data;
 }
