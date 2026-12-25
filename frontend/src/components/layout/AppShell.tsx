@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * 데스크톱 전용 웹 애플리케이션 셸 컴포넌트.
- * 일반 워크스페이스(`/`, `/library`, `/notes`, `/calendar`)에서는 228px 고정 좌측 사이드바를 제공하고,
- * 리더 화면(`/articles/[articleId]`)에서는 3단 읽기 워크벤치에 최대 폭을 확보하기 위해 58px 아이콘 레일로 자동 축소한다.
+ * 데스크톱 상단 내비게이션 바 기반 웹 애플리케이션 셸 컴포넌트.
+ * 좌측 사이드바 없이 56px 상단 바(브랜드, 메뉴, 빠른 검색 Ctrl+K, URL 가져오기, 라이트/다크/시스템 테마 전환)로
+ * 전 화면에 최대 가로 공간을 제공한다.
  */
 
 import Link from "next/link";
@@ -40,8 +40,7 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string; icon
 
 function AppShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isReader = pathname.startsWith("/articles/");
-  const { preference, setPreference, toggleTheme, resolvedTheme } = useTheme();
+  const { preference, setPreference } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
 
@@ -57,110 +56,71 @@ function AppShellInner({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen w-full bg-[var(--bg-app)]">
-      <aside
-        aria-label="주 내비게이션"
-        className={`sticky top-0 z-30 flex h-screen shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[width] duration-200 ${
-          isReader ? "w-[60px] items-center px-2 py-4" : "w-[228px] px-3 py-4"
-        }`}
-      >
-        <Link
-          href="/"
-          title="Insight Log"
-          className={`flex items-center gap-2.5 rounded-xl px-1.5 py-1 text-[var(--ink-primary)] transition-opacity hover:opacity-85 ${
-            isReader ? "justify-center" : ""
-          }`}
-        >
-          <BrandLogoIcon className="h-7 w-7 shrink-0" />
-          {!isReader ? (
-            <span className="text-[15px] font-bold tracking-tight">Insight Log</span>
-          ) : null}
-        </Link>
+    <div className="flex min-h-screen w-full flex-col bg-[var(--bg-app)]">
+      <header className="sticky top-0 z-30 h-14 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-6 px-6">
+          {/* 좌측: 브랜드 + 상단 주 메뉴 */}
+          <div className="flex items-center gap-7">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 text-[var(--ink-primary)] transition-opacity hover:opacity-85"
+            >
+              <BrandLogoIcon className="h-6 w-6 shrink-0" />
+              <span className="text-[15px] font-bold tracking-tight">Insight Log</span>
+            </Link>
 
-        <div className={`mt-5 ${isReader ? "w-full" : ""}`}>
-          <button
-            type="button"
-            title="빠른 검색 (Ctrl+K)"
-            onClick={() => setPaletteOpen(true)}
-            className={`flex w-full items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-muted)] shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] ${
-              isReader ? "justify-center p-2" : "justify-between px-3 py-2 text-xs"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <SearchIcon className="h-3.5 w-3.5 shrink-0" />
-              {!isReader ? <span>빠른 검색</span> : null}
-            </span>
-            {!isReader ? (
-              <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium">
-                Ctrl K
-              </kbd>
-            ) : null}
-          </button>
-        </div>
+            <nav aria-label="주 내비게이션" className="flex items-center gap-1">
+              {NAV_ITEMS.map((item) => {
+                const active = item.match(pathname);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] transition-colors ${
+                      active
+                        ? "bg-[var(--bg-subtle)] font-semibold text-[var(--ink-primary)]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
 
-        <nav className="mt-5 flex flex-1 flex-col gap-1">
-          {!isReader ? (
-            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-              Workspace
-            </p>
-          ) : null}
-          {NAV_ITEMS.map((item) => {
-            const active = item.match(pathname);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={item.label}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center rounded-xl transition-colors ${
-                  isReader ? "justify-center p-2.5" : "gap-2.5 px-3 py-2 text-sm"
-                } ${
-                  active
-                    ? "bg-[var(--bg-surface)] font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--border-subtle)]"
-                    : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!isReader ? <span>{item.label}</span> : null}
-              </Link>
-            );
-          })}
-
-          <div className="my-3 border-t border-[var(--border-subtle)]" />
-
-          <button
-            type="button"
-            title="URL 가져오기"
-            onClick={() => setUrlModalOpen(true)}
-            className={`flex items-center rounded-xl text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] ${
-              isReader ? "justify-center p-2.5" : "gap-2.5 px-3 py-2 text-sm"
-            }`}
-          >
-            <LinkIcon className="h-4 w-4 shrink-0" />
-            {!isReader ? <span>URL 가져오기</span> : null}
-          </button>
-        </nav>
-
-        <div className="mt-auto border-t border-[var(--border-subtle)] pt-3">
-          {isReader ? (
+          {/* 우측: 빠른 검색 + URL 가져오기 + 테마 전환 */}
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
-              title={resolvedTheme === "dark" ? "라이트 모드" : "다크 모드"}
-              onClick={toggleTheme}
-              className="flex w-full items-center justify-center rounded-xl p-2.5 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              onClick={() => setPaletteOpen(true)}
+              className="flex w-[220px] items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-1.5 text-xs text-[var(--ink-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
             >
-              {resolvedTheme === "dark" ? (
-                <SunIcon className="h-4 w-4" />
-              ) : (
-                <MoonIcon className="h-4 w-4" />
-              )}
+              <span className="flex items-center gap-2">
+                <SearchIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>검색 · 이동</span>
+              </span>
+              <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium">
+                Ctrl K
+              </kbd>
             </button>
-          ) : (
+
+            <button
+              type="button"
+              onClick={() => setUrlModalOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
+            >
+              <LinkIcon className="h-3.5 w-3.5" />
+              <span>URL 추가</span>
+            </button>
+
             <div
               role="radiogroup"
               aria-label="테마 선택"
-              className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-1"
+              className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5"
             >
               {THEME_OPTIONS.map((option) => {
                 const active = preference === option.value;
@@ -173,7 +133,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
                     aria-checked={active}
                     title={option.label}
                     onClick={() => setPreference(option.value)}
-                    className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition-colors ${
+                    className={`rounded-md p-1.5 transition-colors ${
                       active
                         ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-sm)]"
                         : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
@@ -184,9 +144,9 @@ function AppShellInner({ children }: { children: ReactNode }) {
                 );
               })}
             </div>
-          )}
+          </div>
         </div>
-      </aside>
+      </header>
 
       <div className="min-w-0 flex-1">{children}</div>
 
@@ -198,8 +158,8 @@ function AppShellInner({ children }: { children: ReactNode }) {
 
 function AppShellFallback({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen w-full bg-[var(--bg-app)]">
-      <aside className="sticky top-0 h-screen w-[228px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]" />
+    <div className="flex min-h-screen w-full flex-col bg-[var(--bg-app)]">
+      <header className="sticky top-0 z-30 h-14 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

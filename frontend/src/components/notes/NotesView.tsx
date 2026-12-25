@@ -191,7 +191,7 @@ export function NotesView() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-[calc(100vh-56px)] overflow-hidden">
       {/* 좌측 노트 목록 패널 */}
       <aside className="flex w-[340px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/60">
         <div className="space-y-3 border-b border-[var(--border-subtle)] p-4">
