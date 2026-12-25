@@ -10,6 +10,13 @@ export type RelatedResourceType = "PERSONAL_BLOG" | "EXPERT_ARTICLE" | "BOOK";
 export type HighlightColor = "YELLOW" | "GREEN" | "BLUE" | "PINK";
 export type EntryKind = "READER" | "LINK";
 export type LibraryEntryKindFilter = "ALL" | "READER" | "LINK";
+export type NoteType = "ARTICLE_SUMMARY" | "DIRECT_MEMO";
+export type ActivityType =
+  | "HIGHLIGHT_CREATED"
+  | "ARTICLE_SUMMARY_SAVED"
+  | "ARTICLE_COMPLETED"
+  | "DIRECT_MEMO_SAVED";
+export type ActivityTargetType = "ARTICLE" | "DIRECT_MEMO";
 
 export interface ApiErrorBody {
   code: string;
@@ -201,4 +208,50 @@ export interface LibrarySearchResponse {
   items: LibrarySearchItem[];
   nextCursor: string | null;
   hasNext: boolean;
+}
+
+export interface NoteItem {
+  id: string;
+  articleId: string | null;
+  articleTitle: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryColorHex: string | null;
+  noteType: NoteType;
+  title: string;
+  contentMd: string;
+  recordedDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ArticleSummaryNoteResponse {
+  note: NoteItem | null;
+}
+
+export interface CalendarActivityItem {
+  id: string;
+  activityDate: string;
+  activityType: ActivityType;
+  targetType: ActivityTargetType;
+  targetId: string;
+  targetTitle: string;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryColorHex: string | null;
+  createdAt: string;
+}
+
+export interface CalendarDaySummary {
+  date: string;
+  totalCount: number;
+  countsByType: Partial<Record<ActivityType, number>>;
+  activities: CalendarActivityItem[];
+}
+
+export interface CalendarResponse {
+  month: string;
+  activeDays: number;
+  totalActivities: number;
+  days: CalendarDaySummary[];
 }

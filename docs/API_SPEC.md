@@ -481,3 +481,61 @@
   - `Content-Type: text/markdown; charset=UTF-8`
   - `Content-Disposition: attachment; filename="article-{articleId}.md"`
   - 본문: UTF-8 Markdown 텍스트
+
+---
+
+## 7. Step 7 — 통합 노트 · 월간 학습 캘린더 (v0.3.0)
+
+### 7.1 `GET /api/v1/notes`
+- **목적:** 사용자의 통합 노트(`ARTICLE_SUMMARY` / `DIRECT_MEMO`) 목록 조회 (`updated_at DESC, id DESC`, 순수 읽기)
+- **쿼리 파라미터:** `type`(선택: `ARTICLE_SUMMARY` | `DIRECT_MEMO`), `categoryId`(선택)
+- **응답 `200 OK`:** `NoteItem[]` (`{ id, articleId, articleTitle, categoryId, categoryName, categoryColorHex, noteType, title, contentMd, recordedDate, createdAt, updatedAt }`)
+
+### 7.2 `POST /api/v1/notes`
+- **목적:** 독립 직접 메모(`DIRECT_MEMO`) 생성 및 `DIRECT_MEMO_SAVED` 활동 로그 기록
+- **요청 바디:** `{ "title": "제목", "contentMd": "마크다운 본문", "categoryId": "3", "recordedDate": "2026-12-25" }` (`categoryId`, `recordedDate` 선택; 미입력 시 `recordedDate`는 KST 오늘)
+- **오류:** 존재하지 않는 `categoryId` 시 `404 CATEGORY_NOT_FOUND`
+- **응답 `201 Created`:** `NoteItem`
+
+### 7.3 `GET /api/v1/notes/{noteId}` · `PATCH /api/v1/notes/{noteId}` · `DELETE /api/v1/notes/{noteId}`
+- `GET`: 단건 노트 조회 (순수 읽기, 미존재 `404 NOTE_NOT_FOUND`)
+- `PATCH`: `{ "title"?, "contentMd"?, "categoryId"?, "recordedDate"? }` 부분 수정 (`categoryId` 키 생략 시 기존 유지, `null` 명시 시 해제). 수정 시 유형에 따라 `DIRECT_MEMO_SAVED` 또는 `ARTICLE_SUMMARY_SAVED` 로그 기록.
+- `DELETE`: 노트 삭제 (`204 No Content`, 미존재 `404 NOTE_NOT_FOUND`)
+
+### 7.4 `GET` / `PUT` / `DELETE /api/v1/articles/{articleId}/summary`
+- `GET`: 발행된 아티클의 요약 노트 조회 (순수 읽기, `200 OK` `{ "note": NoteItem | null }`)
+- `PUT`: `{ "title"?, "contentMd" }`로 `ARTICLE_SUMMARY` Upsert (`title` 생략 시 아티클 제목 사용). `user_article_states` 락으로 최초 생성 경합 직렬화, `library_entries` 자동 연결·활동 시각 갱신, `ARTICLE_SUMMARY_SAVED` 로그 기록 (`200 OK` `NoteItem`).
+- `DELETE`: 해당 아티클 요약 노트 삭제 (`204 No Content`, 미존재 `404 NOTE_NOT_FOUND`).
+
+### 7.5 `GET /api/v1/calendar?month=YYYY-MM`
+- **목적:** 월별 학습 활동 집계 및 일자별 상세 활동 목록 조회 (순수 읽기)
+- **쿼리 파라미터:** `month`(선택, `YYYY-MM`, 미입력 시 KST 현재 월; 형식 오류 시 `400 VALIDATION_ERROR`)
+- **응답 `200 OK`:**
+  ```json
+  {
+    "month": "2026-12",
+    "activeDays": 1,
+    "totalActivities": 1,
+    "days": [
+      {
+        "date": "2026-12-24",
+        "totalCount": 1,
+        "countsByType": { "DIRECT_MEMO_SAVED": 1 },
+        "activities": [
+          {
+            "id": "1",
+            "activityDate": "2026-12-24",
+            "activityType": "DIRECT_MEMO_SAVED",
+            "targetType": "DIRECT_MEMO",
+            "targetId": "1",
+            "targetTitle": "독서 메모: 질문을 먼저 품고 읽는 습관",
+            "categoryId": "3",
+            "categoryName": "철학",
+            "categoryColorHex": "#7C3AED",
+            "createdAt": "2026-12-24T09:00:00+09:00"
+          }
+        ]
+      }
+    ]
+  }
+  ```
