@@ -9,22 +9,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { UrlImportForm } from "@/components/library/UrlImportForm";
-import { ApiError, fetchHome } from "@/lib/api/client";
+import { ApiError, fetchHome, toApiError } from "@/lib/api/client";
 import type { HomeResponse } from "@/lib/api/types";
-
-function formatRelativeKstDate(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
+import { formatKstDateTime } from "@/lib/format/date";
 
 export function HomeView() {
   const [data, setData] = useState<HomeResponse | null>(null);
@@ -38,16 +25,7 @@ export function HomeView() {
       const response = await fetchHome();
       setData(response);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err
-          : new ApiError(0, {
-              code: "UNKNOWN_ERROR",
-              message: "홈 화면을 불러오지 못했습니다.",
-              details: {},
-              retryable: true,
-            }),
-      );
+      setError(toApiError(err, "홈 화면을 불러오지 못했습니다."));
     } finally {
       setLoading(false);
     }
@@ -64,16 +42,7 @@ export function HomeView() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err
-              : new ApiError(0, {
-                  code: "UNKNOWN_ERROR",
-                  message: "홈 화면을 불러오지 못했습니다.",
-                  details: {},
-                  retryable: true,
-                }),
-          );
+          setError(toApiError(err, "홈 화면을 불러오지 못했습니다."));
         }
       })
       .finally(() => {
@@ -179,7 +148,7 @@ export function HomeView() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
               <span>{resume.defaultCategoryName ?? "미분류"} · 표시 {resume.highlightCount}개</span>
-              <time dateTime={resume.lastActivityAt}>{formatRelativeKstDate(resume.lastActivityAt)}</time>
+              <time dateTime={resume.lastActivityAt}>{formatKstDateTime(resume.lastActivityAt)}</time>
             </div>
             <p className="mt-2 text-base font-medium text-[var(--ink-primary)]">{resume.title}</p>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
@@ -213,7 +182,7 @@ export function HomeView() {
                   ) : null}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
                     <span className="truncate">{item.articleTitle}</span>
-                    <time dateTime={item.createdAt}>{formatRelativeKstDate(item.createdAt)}</time>
+                    <time dateTime={item.createdAt}>{formatKstDateTime(item.createdAt)}</time>
                   </div>
                 </Link>
               </li>

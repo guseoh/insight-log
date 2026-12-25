@@ -10,20 +10,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ApiError, promoteLibraryEntry } from "@/lib/api/client";
 import type { LibraryEntryItem, LibrarySearchItem } from "@/lib/api/types";
-
-function formatKstDateTime(isoString: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
+import { formatKstDateTime } from "@/lib/format/date";
 
 interface LibraryCardProps {
   item: LibrarySearchItem;

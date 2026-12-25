@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ApiError, fetchLibraryEntries } from "@/lib/api/client";
+import { ApiError, fetchLibraryEntries, toApiError } from "@/lib/api/client";
 import type { LibraryEntryItem, LibraryEntryKindFilter, LibrarySearchItem } from "@/lib/api/types";
 import { LibraryCard } from "./LibraryCard";
 import { UrlImportForm } from "./UrlImportForm";
@@ -45,16 +45,7 @@ export function LibraryView() {
         setNextCursor(response.nextCursor);
         setHasNext(response.hasNext);
       } catch (err) {
-        setError(
-          err instanceof ApiError
-            ? err
-            : new ApiError(0, {
-                code: "UNKNOWN_ERROR",
-                message: "서재 목록을 불러오지 못했습니다.",
-                details: {},
-                retryable: true,
-              }),
-        );
+        setError(toApiError(err, "서재 목록을 불러오지 못했습니다."));
       } finally {
         setLoading(false);
       }
@@ -75,16 +66,7 @@ export function LibraryView() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err
-              : new ApiError(0, {
-                  code: "UNKNOWN_ERROR",
-                  message: "서재 목록을 불러오지 못했습니다.",
-                  details: {},
-                  retryable: true,
-                }),
-          );
+          setError(toApiError(err, "서재 목록을 불러오지 못했습니다."));
         }
       })
       .finally(() => {
@@ -144,16 +126,7 @@ export function LibraryView() {
       setNextCursor(response.nextCursor);
       setHasNext(response.hasNext);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err
-          : new ApiError(0, {
-              code: "UNKNOWN_ERROR",
-              message: "다음 페이지를 불러오지 못했습니다.",
-              details: {},
-              retryable: true,
-            }),
-      );
+      setError(toApiError(err, "다음 페이지를 불러오지 못했습니다."));
     } finally {
       setLoadingMore(false);
     }

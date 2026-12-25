@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { ApiError, importUrlLibraryEntry, saveLinkLibraryEntry } from "@/lib/api/client";
+import { ApiError, importUrlLibraryEntry, saveLinkLibraryEntry, toApiError } from "@/lib/api/client";
 import type { CreateLibraryEntryResponse } from "@/lib/api/types";
 
 const LINK_FALLBACK_CODES = new Set([
@@ -45,14 +45,11 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
       onSuccess?.(response);
     } catch (err) {
       setError(
-        err instanceof ApiError
-          ? err
-          : new ApiError(0, {
-              code: "URL_EXTRACT_FAILED",
-              message: "URL을 가져오지 못했습니다. 다시 시도하거나 링크만 저장할 수 있습니다.",
-              details: {},
-              retryable: true,
-            }),
+        toApiError(
+          err,
+          "URL을 가져오지 못했습니다. 다시 시도하거나 링크만 저장할 수 있습니다.",
+          "URL_EXTRACT_FAILED",
+        ),
       );
     } finally {
       setSubmitting(false);
@@ -76,16 +73,7 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
       setLinkTitle("");
       onSuccess?.(response);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err
-          : new ApiError(0, {
-              code: "UNKNOWN_ERROR",
-              message: "링크를 저장하지 못했습니다.",
-              details: {},
-              retryable: true,
-            }),
-      );
+      setError(toApiError(err, "링크를 저장하지 못했습니다."));
     } finally {
       setSavingLink(false);
     }
