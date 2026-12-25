@@ -1,7 +1,7 @@
 # InsightLog — 아키텍처 결정사항 및 프로젝트 진행 현황
 
 - **저장소:** https://github.com/guseoh/insight-log
-- **문서 버전:** v0.3.0 (트랙 A Step 6~7 완료)
+- **문서 버전:** v0.4.0 (데스크톱 에디토리얼 리디자인 · 다크모드 · 도식화 · 플로팅 형광펜)
 - **최종 업데이트:** 2026-12-25
 - **프로젝트 성격:** 개인 로컬 교양 독서·문장 주석·재방문 아카이브 (로컬 웹 우선, 추후 배포 확장 가능 구조)
 
@@ -108,3 +108,4 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | **Step 5. 마감 & 1주 실사용 검증** | 360px 반응형·키보드 문단 구절 선택 접근성, 장애 복구 UI(입력 유지·412 충돌 안내), 1주 사용 후 캘린더·요약·LLM 도입 판단 | **완료 (MVP v0.2.1 전체 완료)** | 클린 빌드 백엔드 **54/54** · 프론트엔드 lint/tsc/build **0 에러**, 브라우저 실기동 E2E-1/2/4/5/6/7(360px 무오버플로) 및 E2E-3(통합 테스트) 통과 |
 | **Step 6. 카테고리·4색·완독·내보내기 (v0.3 트랙 A)** | DDL 변경 없이 `categories`, `learning_activity_logs` 활성화: 카테고리 CRUD/지정/서재 필터, 완독 토글(`ARTICLE_COMPLETED`), 4색 하이라이트(`YELLOW`/`GREEN`/`BLUE`/`PINK`) 및 주석 보존 PATCH, Markdown 내보내기 | **완료** | 백엔드 **57/57**(`Step6TrackAIntegrationTest` 포함, `ddl-auto: validate`) · 프론트엔드 lint/tsc/build **0 에러**, `LearningActivityRecorderPort` 확장 경계 도입 |
 | **Step 7. 통합 노트 & 학습 캘린더 (v0.3 트랙 A)** | `notes`(`ARTICLE_SUMMARY`/`DIRECT_MEMO`) CRUD 및 `/notes` 화면, 월별 학습 활동 집계(`GET /api/v1/calendar?month=YYYY-MM`) 및 `/calendar` 화면 | **완료 (트랙 A v0.3.0 완료)** | 백엔드 **59/59**(`Step7NotesCalendarIntegrationTest` 포함, `ddl-auto: validate`) · 프론트엔드 lint/tsc/build **0 에러** |
+| **Step 8. 데스크톱 에디토리얼 리디자인 (v0.4.0)** | 다크/라이트/시스템 테마(FOUC 방지), 안내 문구 제거, 인라인 플로팅 형광펜 툴바(텍스트 노드 없는 CSS 밑줄), 228px 앱 셸 + `Ctrl+K` 팔레트, 3단 리더 워크벤치(TOC/본문/주석·요약·자료), 12종 SVG 도식·매트릭스, 심화 아티클(1~4 강화 + 6~7 추가), `GET /api/v1/articles` 카탈로그, 마스터-디테일 노트(`/notes`), 캘린더 KPI 대시보드(`/calendar`) | **완료 (v0.4.0 완료)** | 백엔드 **59/59** · 프론트엔드 lint/tsc/build **0 에러** · 브라우저 실화면(다크모드/도식/플로팅 형광펜/노트/캘린더) 검증 완료, 트랙 B/C는 Issue [#8](https://github.com/guseoh/insight-log/issues/8)·[#9](https://github.com/guseoh/insight-log/issues/9)로 관리 |

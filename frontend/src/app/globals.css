@@ -1,100 +1,209 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --bg-paper: #fafaf8;
-  --bg-card: #ffffff;
+  color-scheme: light;
+  --bg-app: #f6f5f1;
+  --bg-sidebar: #efeee9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f0eb;
+  --bg-elevated: #ffffff;
   --ink-primary: #18181b;
-  --ink-secondary: #52525b;
+  --ink-secondary: #4a4f5a;
   --ink-muted: #71717a;
-  --border-subtle: #e4e4e7;
-  --mark-yellow: #fef08a;
-  --mark-yellow-active: #fde047;
-  --mark-green: #bbf7d0;
-  --mark-green-active: #86efac;
-  --mark-blue: #bfdbfe;
-  --mark-blue-active: #93c5fd;
-  --mark-pink: #fbcfe8;
-  --mark-pink-active: #f9a8d4;
-  --accent-ink: #1e293b;
+  --ink-inverse: #ffffff;
+  --border-subtle: #e4e2da;
+  --border-strong: #cfccc0;
+  --accent-primary: #18181b;
+  --accent-primary-hover: #27272a;
+  --accent-brand: #2563eb;
+  --accent-soft: #eef2ff;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-pop: 0 12px 32px rgba(15, 23, 42, 0.16);
+
+  /* 기존 토큰 호환 별칭 */
+  --bg-paper: var(--bg-app);
+  --bg-card: var(--bg-surface);
+  --accent-ink: var(--accent-primary);
+
+  /* 하이라이트 4색 (매끄러운 반투명 틴트) */
+  --mark-yellow: rgba(250, 204, 21, 0.34);
+  --mark-yellow-active: rgba(250, 204, 21, 0.56);
+  --mark-yellow-line: #ca8a04;
+  --mark-green: rgba(52, 211, 153, 0.28);
+  --mark-green-active: rgba(52, 211, 153, 0.50);
+  --mark-green-line: #059669;
+  --mark-blue: rgba(96, 165, 250, 0.28);
+  --mark-blue-active: rgba(96, 165, 250, 0.50);
+  --mark-blue-line: #2563eb;
+  --mark-pink: rgba(244, 114, 182, 0.28);
+  --mark-pink-active: rgba(244, 114, 182, 0.48);
+  --mark-pink-line: #db2777;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #0d1016;
+  --bg-sidebar: #11151e;
+  --bg-surface: #161b26;
+  --bg-subtle: #1d2331;
+  --bg-elevated: #202736;
+  --ink-primary: #eceef4;
+  --ink-secondary: #a8b1c4;
+  --ink-muted: #768098;
+  --ink-inverse: #0d1016;
+  --border-subtle: #262f42;
+  --border-strong: #37435c;
+  --accent-primary: #f1f5f9;
+  --accent-primary-hover: #ffffff;
+  --accent-brand: #60a5fa;
+  --accent-soft: #1b2842;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.36);
+  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.52);
+
+  --mark-yellow: rgba(250, 204, 21, 0.24);
+  --mark-yellow-active: rgba(250, 204, 21, 0.42);
+  --mark-yellow-line: #facc15;
+  --mark-green: rgba(52, 211, 153, 0.24);
+  --mark-green-active: rgba(52, 211, 153, 0.42);
+  --mark-green-line: #34d399;
+  --mark-blue: rgba(96, 165, 250, 0.26);
+  --mark-blue-active: rgba(96, 165, 250, 0.46);
+  --mark-blue-line: #60a5fa;
+  --mark-pink: rgba(244, 114, 182, 0.24);
+  --mark-pink-active: rgba(244, 114, 182, 0.42);
+  --mark-pink-line: #f472b6;
+}
+
+@theme inline {
+  --font-sans: var(--font-noto-sans-kr), "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-noto-serif-kr), Georgia, "Noto Serif", serif;
 }
 
 html,
 body {
-  background-color: var(--bg-paper);
+  background-color: var(--bg-app);
   color: var(--ink-primary);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
+/* 자연스러운 인라인 형광펜 — 좌우 패딩/텍스트 노드 삽입 없이 UTF-16 오프셋 완전 보존 */
 mark.insight-mark {
-  background-color: var(--mark-yellow);
   color: inherit;
-  border-radius: 3px;
-  padding: 1px 2px;
+  border-radius: 2px;
+  padding: 1px 0;
   cursor: pointer;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
 mark.insight-mark-yellow {
   background-color: var(--mark-yellow);
 }
-
 mark.insight-mark-green {
   background-color: var(--mark-green);
 }
-
 mark.insight-mark-blue {
   background-color: var(--mark-blue);
 }
-
 mark.insight-mark-pink {
   background-color: var(--mark-pink);
+}
+
+/* 주석이 있는 하이라이트는 텍스트 노드 없이 하단 밑줄로만 표시 */
+mark.insight-mark-yellow[data-has-memo="true"] {
+  border-bottom: 2px solid var(--mark-yellow-line);
+}
+mark.insight-mark-green[data-has-memo="true"] {
+  border-bottom: 2px solid var(--mark-green-line);
+}
+mark.insight-mark-blue[data-has-memo="true"] {
+  border-bottom: 2px solid var(--mark-blue-line);
+}
+mark.insight-mark-pink[data-has-memo="true"] {
+  border-bottom: 2px solid var(--mark-pink-line);
 }
 
 mark.insight-mark-yellow:hover,
 mark.insight-mark-yellow:focus-visible {
   background-color: var(--mark-yellow-active);
-  outline: 2px solid #ca8a04;
-  outline-offset: 1px;
+  outline: none;
 }
-
 mark.insight-mark-green:hover,
 mark.insight-mark-green:focus-visible {
   background-color: var(--mark-green-active);
-  outline: 2px solid #16a34a;
-  outline-offset: 1px;
+  outline: none;
 }
-
 mark.insight-mark-blue:hover,
 mark.insight-mark-blue:focus-visible {
   background-color: var(--mark-blue-active);
-  outline: 2px solid #2563eb;
-  outline-offset: 1px;
+  outline: none;
 }
-
 mark.insight-mark-pink:hover,
 mark.insight-mark-pink:focus-visible {
   background-color: var(--mark-pink-active);
-  outline: 2px solid #db2777;
-  outline-offset: 1px;
+  outline: none;
 }
 
 mark.insight-mark-active.insight-mark-yellow {
   background-color: var(--mark-yellow-active);
-  box-shadow: 0 0 0 2px #eab308;
+  box-shadow: 0 2px 0 0 var(--mark-yellow-line);
 }
-
 mark.insight-mark-active.insight-mark-green {
   background-color: var(--mark-green-active);
-  box-shadow: 0 0 0 2px #22c55e;
+  box-shadow: 0 2px 0 0 var(--mark-green-line);
 }
-
 mark.insight-mark-active.insight-mark-blue {
   background-color: var(--mark-blue-active);
-  box-shadow: 0 0 0 2px #3b82f6;
+  box-shadow: 0 2px 0 0 var(--mark-blue-line);
 }
-
 mark.insight-mark-active.insight-mark-pink {
   background-color: var(--mark-pink-active);
-  box-shadow: 0 0 0 2px #ec4899;
+  box-shadow: 0 2px 0 0 var(--mark-pink-line);
+}
+
+::selection {
+  background-color: rgba(59, 130, 246, 0.25);
+}
+
+[data-theme="dark"] ::selection {
+  background-color: rgba(96, 165, 250, 0.35);
+}
+
+/* 깔끔한 스크롤바 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
+/* 인라인 툴바 등장 애니메이션 */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }

@@ -19,9 +19,14 @@ const LINK_FALLBACK_CODES = new Set([
 interface UrlImportFormProps {
   onSuccess?: (result: CreateLibraryEntryResponse) => void;
   title?: string;
+  embedded?: boolean;
 }
 
-export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기" }: UrlImportFormProps) {
+export function UrlImportForm({
+  onSuccess,
+  title = "URL 가져오기",
+  embedded = false,
+}: UrlImportFormProps) {
   const [url, setUrl] = useState("");
   const [linkTitle, setLinkTitle] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -80,39 +85,49 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
   };
 
   return (
-    <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5">
-      <h2 className="text-sm font-semibold text-[var(--ink-primary)]">{title}</h2>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor="url-import-input" className="sr-only">
+    <section
+      className={
+        embedded
+          ? "space-y-3"
+          : "space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-sm)]"
+      }
+    >
+      {!embedded ? (
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          {title}
+        </h2>
+      ) : null}
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <label htmlFor={embedded ? "url-import-modal-input" : "url-import-input"} className="sr-only">
           가져올 웹 글 URL
         </label>
         <input
-          id="url-import-input"
+          id={embedded ? "url-import-modal-input" : "url-import-input"}
           type="url"
           required
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://blog.naver.com/... 또는 기사 주소"
-          className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-2 text-sm text-[var(--ink-primary)] focus:border-zinc-500 focus:outline-none"
+          placeholder="https://blog.naver.com/... 또는 아티클 URL"
+          className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:outline-none"
         />
         <button
           type="submit"
           disabled={submitting || savingLink || url.trim().length === 0}
-          className="shrink-0 rounded-xl bg-[var(--accent-ink)] px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+          className="shrink-0 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-[var(--ink-inverse)] transition-colors hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
         >
-          {submitting ? "가져오는 중..." : "가져오기"}
+          {submitting ? "추출 중..." : "가져오기"}
         </button>
       </form>
 
       {error ? (
         <div
           role="alert"
-          className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900"
+          className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-[var(--ink-primary)]"
         >
           <p>{error.message}</p>
           {canOfferLinkFallback ? (
             <div className="space-y-2">
-              <label htmlFor="link-fallback-title" className="block font-medium">
+              <label htmlFor="link-fallback-title" className="block font-medium text-[var(--ink-secondary)]">
                 링크 카드 제목 (선택)
               </label>
               <input
@@ -120,15 +135,15 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
                 type="text"
                 value={linkTitle}
                 onChange={(event) => setLinkTitle(event.target.value)}
-                placeholder="비워 두면 주소 기반으로 자동 생성됩니다"
-                className="w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-[var(--ink-primary)] focus:border-amber-500 focus:outline-none"
+                placeholder="비워 두면 주소 기반 자동 생성"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--ink-primary)] focus:outline-none"
               />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={submitting || savingLink}
                   onClick={() => void runImport()}
-                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100"
+                  className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   다시 시도
                 </button>
@@ -136,7 +151,7 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
                   type="button"
                   disabled={submitting || savingLink}
                   onClick={() => void handleSaveLinkOnly()}
-                  className="rounded-lg bg-amber-900 px-3 py-1.5 font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+                  className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 font-medium text-[var(--ink-inverse)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                 >
                   {savingLink ? "저장 중..." : "링크만 저장"}
                 </button>
@@ -149,28 +164,26 @@ export function UrlImportForm({ onSuccess, title = "웹 글 URL로 가져오기"
       {result ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
+          className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-[var(--ink-primary)]"
         >
-          <span>
+          <span className="truncate">
             {result.created
-              ? result.entry.entryKind === "READER"
-                ? `“${result.entry.title}” 글을 가져왔습니다.`
-                : `“${result.entry.title}” 링크 카드를 저장했습니다.`
-              : `이미 서재에 있는 항목입니다: “${result.entry.title}”`}
+              ? `저장됨: ${result.entry.title}`
+              : `이미 저장됨: ${result.entry.title}`}
           </span>
           {result.entry.entryKind === "READER" && result.entry.articleId ? (
             <Link
               href={`/articles/${result.entry.articleId}`}
-              className="rounded-lg bg-emerald-900 px-3 py-1 font-medium text-white hover:bg-emerald-800"
+              className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1 font-medium text-white hover:bg-emerald-700"
             >
-              바로 읽기
+              열기
             </Link>
           ) : (
             <Link
               href="/library"
-              className="rounded-lg border border-emerald-300 bg-white px-3 py-1 font-medium text-emerald-900 hover:bg-emerald-100"
+              className="shrink-0 rounded-lg border border-emerald-500/40 px-3 py-1 font-medium hover:bg-emerald-500/10"
             >
-              서재 보기
+              서재
             </Link>
           )}
         </div>

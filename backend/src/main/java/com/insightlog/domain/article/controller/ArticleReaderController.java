@@ -4,6 +4,7 @@ import com.insightlog.domain.article.dto.ArticleCategoryResponse;
 import com.insightlog.domain.article.dto.ArticleDetailResponse;
 import com.insightlog.domain.article.dto.ArticleReadingStatusResponse;
 import com.insightlog.domain.article.dto.AssignArticleCategoryRequest;
+import com.insightlog.domain.article.dto.PublishedArticleSummary;
 import com.insightlog.domain.article.dto.UpdateReadingStatusRequest;
 import com.insightlog.domain.article.service.ArticleMarkdownExportService;
 import com.insightlog.domain.article.service.ArticleReaderQueryService;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * 리더 화면 조회, 카테고리·완독 상태 전환, Markdown 내보내기 엔드포인트를 제공하는 REST 컨트롤러.
@@ -36,6 +38,11 @@ public class ArticleReaderController {
     private final ArticleReaderQueryService articleReaderQueryService;
     private final ArticleStateCommandService articleStateCommandService;
     private final ArticleMarkdownExportService articleMarkdownExportService;
+
+    @GetMapping
+    public List<PublishedArticleSummary> listPublishedArticles() {
+        return articleReaderQueryService.listPublishedCuratedArticles();
+    }
 
     @GetMapping("/{articleId}")
     public ArticleDetailResponse getArticleDetail(@PathVariable Long articleId) {

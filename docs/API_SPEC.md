@@ -507,6 +507,10 @@
 - `PUT`: `{ "title"?, "contentMd" }`로 `ARTICLE_SUMMARY` Upsert (`title` 생략 시 아티클 제목 사용). `user_article_states` 락으로 최초 생성 경합 직렬화, `library_entries` 자동 연결·활동 시각 갱신, `ARTICLE_SUMMARY_SAVED` 로그 기록 (`200 OK` `NoteItem`).
 - `DELETE`: 해당 아티클 요약 노트 삭제 (`204 No Content`, 미존재 `404 NOTE_NOT_FOUND`).
 
+### 7.6 `GET /api/v1/articles` (v0.4.0)
+- **목적:** 홈 아티클 카탈로그 및 `Ctrl+K` 빠른 검색용 발행 큐레이션 아티클 목록 조회 (`publish_date DESC, id DESC`, 순수 읽기)
+- **응답 `200 OK`:** `PublishedArticleSummary[]` (`{ id, title, subtitle, defaultCategoryName, estimatedReadMinutes, publishDate, relatedResourceCount }`)
+
 ### 7.5 `GET /api/v1/calendar?month=YYYY-MM`
 - **목적:** 월별 학습 활동 집계 및 일자별 상세 활동 목록 조회 (순수 읽기)
 - **쿼리 파라미터:** `month`(선택, `YYYY-MM`, 미입력 시 KST 현재 월; 형식 오류 시 `400 VALIDATION_ERROR`)
