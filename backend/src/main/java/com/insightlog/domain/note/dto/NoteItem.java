@@ -20,6 +20,7 @@ public record NoteItem(
         String title,
         String contentMd,
         LocalDate recordedDate,
+        long version,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

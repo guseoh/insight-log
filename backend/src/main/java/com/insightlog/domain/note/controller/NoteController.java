@@ -8,8 +8,10 @@ import com.insightlog.domain.note.dto.UpsertArticleSummaryRequest;
 import com.insightlog.domain.note.entity.NoteType;
 import com.insightlog.domain.note.service.NoteCommandService;
 import com.insightlog.domain.note.service.NoteQueryService;
+import com.insightlog.global.http.IfMatchVersionParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,7 +30,7 @@ import java.util.List;
 
 /**
  * 통합 노트({@code /api/v1/notes})와 아티클 요약 노트({@code /api/v1/articles/{articleId}/summary})
- * 엔드포인트를 제공하는 REST 컨트롤러.
+ * 엔드포인트 및 {@code ETag}/{@code If-Match} 동시성 헤더를 처리하는 REST 컨트롤러.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -36,6 +39,7 @@ public class NoteController {
 
     private final NoteQueryService noteQueryService;
     private final NoteCommandService noteCommandService;
+    private final IfMatchVersionParser ifMatchVersionParser;
 
     @GetMapping("/notes")
     public List<NoteItem> list(
@@ -49,25 +53,38 @@ public class NoteController {
     public ResponseEntity<NoteItem> createDirectMemo(
             @Valid @RequestBody CreateDirectMemoRequest request
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(noteCommandService.createDirectMemo(request));
+        NoteItem created = noteCommandService.createDirectMemo(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header(HttpHeaders.ETAG, ifMatchVersionParser.formatEtag(created.version()))
+                .body(created);
     }
 
     @GetMapping("/notes/{noteId}")
-    public NoteItem getById(@PathVariable Long noteId) {
-        return noteQueryService.getById(noteId);
+    public ResponseEntity<NoteItem> getById(@PathVariable Long noteId) {
+        NoteItem note = noteQueryService.getById(noteId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.ETAG, ifMatchVersionParser.formatEtag(note.version()))
+                .body(note);
     }
 
     @PatchMapping("/notes/{noteId}")
-    public NoteItem update(
+    public ResponseEntity<NoteItem> update(
             @PathVariable Long noteId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @RequestBody UpdateNoteRequest request
     ) {
-        return noteCommandService.updateNote(noteId, request);
+        NoteItem updated = noteCommandService.updateNote(noteId, ifMatch, request);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.ETAG, ifMatchVersionParser.formatEtag(updated.version()))
+                .body(updated);
     }
 
     @DeleteMapping("/notes/{noteId}")
-    public ResponseEntity<Void> delete(@PathVariable Long noteId) {
-        noteCommandService.deleteNote(noteId);
+    public ResponseEntity<Void> delete(
+            @PathVariable Long noteId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch
+    ) {
+        noteCommandService.deleteNote(noteId, ifMatch);
         return ResponseEntity.noContent().build();
     }
 
@@ -77,11 +94,15 @@ public class NoteController {
     }
 
     @PutMapping("/articles/{articleId}/summary")
-    public NoteItem upsertArticleSummary(
+    public ResponseEntity<NoteItem> upsertArticleSummary(
             @PathVariable Long articleId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpsertArticleSummaryRequest request
     ) {
-        return noteCommandService.upsertArticleSummary(articleId, request);
+        NoteItem saved = noteCommandService.upsertArticleSummary(articleId, ifMatch, request);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.ETAG, ifMatchVersionParser.formatEtag(saved.version()))
+                .body(saved);
     }
 
     @DeleteMapping("/articles/{articleId}/summary")

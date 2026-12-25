@@ -62,12 +62,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ErrorResponse> handleOptimisticLock(Exception ex) {
-        return ResponseEntity.status(ErrorCode.HIGHLIGHT_VERSION_CONFLICT.getStatus())
+        ErrorCode errorCode = isNoteOptimisticLock(ex)
+                ? ErrorCode.NOTE_VERSION_CONFLICT
+                : ErrorCode.HIGHLIGHT_VERSION_CONFLICT;
+        return ResponseEntity.status(errorCode.getStatus())
                 .body(ErrorResponse.of(
-                        ErrorCode.HIGHLIGHT_VERSION_CONFLICT,
-                        ErrorCode.HIGHLIGHT_VERSION_CONFLICT.getDefaultMessage(),
+                        errorCode,
+                        errorCode.getDefaultMessage(),
                         Collections.emptyMap()
                 ));
+    }
+
+    private boolean isNoteOptimisticLock(Exception ex) {
+        if (ex instanceof ObjectOptimisticLockingFailureException springEx) {
+            String className = springEx.getPersistentClassName();
+            if (className != null && className.endsWith(".Note")) {
+                return true;
+            }
+        }
+        String message = ex.getMessage();
+        return message != null && message.contains("domain.note.entity.Note");
     }
 
     @ExceptionHandler(Exception.class)

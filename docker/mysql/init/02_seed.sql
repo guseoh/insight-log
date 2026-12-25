@@ -25,7 +25,7 @@ VALUES
     '철학', 'CURATED', 'PUBLISHED', CURDATE(), 6,
     '["물리적 구성 요소의 동일성만으로는 시간에 따른 존재의 연속성을 설명하기 어렵다.", "형태와 기능의 연속성, 물질의 연속성 중 무엇을 본질로 보느냐에 따라 결론이 달라진다.", "이 사고실험은 개인의 자아, 조직 문화, 브랜드 정체성 문제로 그대로 확장된다."]',
     '["오래된 부품으로 재조립한 배와 항해하며 수리한 배 중 어느 쪽을 진짜 테세우스의 배라고 보나요?", "5년 전의 나와 지금의 나를 여전히 같은 사람으로 묶어주는 가장 핵심적인 기준은 무엇인가요?"]',
-    '[{"type":"EXPERT_ARTICLE","title":"Personal Identity (Stanford Encyclopedia of Philosophy)","url":"https://plato.stanford.edu/entries/identity-personal/","author":"Eric T. Olson","reason":"기억의 연속성과 신체적 연속성을 둘러싼 현대 철학의 핵심 논변을 체계적으로 정리한 자료"},{"type":"PERSONAL_BLOG","title":"10년 전의 나와 지금의 나는 왜 같은 사람일까","url":"https://example.tistory.com/theseus-self","author":"독서 기록 예시","reason":"직업과 취향이 바뀐 뒤 겪는 개인적 정체성 고민을 일상 언어로 풀어낸 에세이"},{"type":"BOOK","title":"나는 누구인가: 인격 동일성에 관한 철학적 탐구","url":null,"author":"존 로크 외","reason":"기억과 의식의 연속성이 자아를 어떻게 구성하는지 원전 맥락으로 확장해 볼 책"}]'
+    '[{"type":"EXPERT_ARTICLE","title":"Personal Identity (Stanford Encyclopedia of Philosophy)","url":"https://plato.stanford.edu/entries/identity-personal/","author":"Eric T. Olson","reason":"기억의 연속성과 신체적 연속성을 둘러싼 현대 철학의 핵심 논변을 체계적으로 정리한 자료"},{"type":"PERSONAL_BLOG","title":"10년 전의 나와 지금의 나는 왜 같은 사람일까","url":null,"author":"독서 기록 예시","reason":"직업과 취향이 바뀐 뒤 겪는 개인적 정체성 고민을 일상 언어로 풀어낸 에세이"},{"type":"BOOK","title":"나는 누구인가: 인격 동일성에 관한 철학적 탐구","url":null,"author":"존 로크 외","reason":"기억과 의식의 연속성이 자아를 어떻게 구성하는지 원전 맥락으로 확장해 볼 책"}]'
 ),
 (
     2,
@@ -34,7 +34,7 @@ VALUES
     '경제', 'CURATED', 'PUBLISHED', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 5,
     '["기회비용은 어떤 선택을 함으로써 포기한 대안 중 가장 가치가 큰 것이다.", "매몰비용은 이미 지출되어 회수할 수 없는 비용으로, 합리적 의사결정에서 제외해야 한다.", "현실에서는 손실 회피 편향과 일관성 욕구 때문에 매몰비용에 계속 추가 자원을 투입한다."]',
     '["최근 시간이나 돈을 이미 많이 썼다는 이유만으로 계속 붙잡고 있는 일이 있나요?", "오늘 처음부터 다시 시작한다고 가정했을 때도 같은 선택을 할 수 있을까요?"]',
-    '[{"type":"EXPERT_ARTICLE","title":"The Psychology of Sunk Cost (Arkes & Blumer, 1985)","url":"https://doi.org/10.1016/0749-5978(85)90049-4","author":"Hal R. Arkes, Catherine Blumer","reason":"영화표와 시즌권 실험을 통해 매몰비용 효과를 실증한 행동경제학 고전 연구"},{"type":"PERSONAL_BLOG","title":"재미없는 책을 끝까지 읽고 마는 습관에 대하여","url":"https://example.tistory.com/sunk-cost-reading","author":"독서 기록 예시","reason":"경제학 개념을 독서·커리어 선택의 실제 경험에 대입해 돌아본 개인 글"},{"type":"BOOK","title":"생각에 관한 생각","url":null,"author":"대니얼 카너먼","reason":"손실 회피 편향과 시스템 1·2의 판단 오류를 폭넓게 살펴볼 수 있는 행동경제학 대표서"}]'
+    '[{"type":"EXPERT_ARTICLE","title":"The Psychology of Sunk Cost (Arkes & Blumer, 1985)","url":"https://doi.org/10.1016/0749-5978(85)90049-4","author":"Hal R. Arkes, Catherine Blumer","reason":"영화표와 시즌권 실험을 통해 매몰비용 효과를 실증한 행동경제학 고전 연구"},{"type":"PERSONAL_BLOG","title":"재미없는 책을 끝까지 읽고 마는 습관에 대하여","url":null,"author":"독서 기록 예시","reason":"경제학 개념을 독서·커리어 선택의 실제 경험에 대입해 돌아본 개인 글"},{"type":"BOOK","title":"생각에 관한 생각","url":null,"author":"대니얼 카너먼","reason":"손실 회피 편향과 시스템 1·2의 판단 오류를 폭넓게 살펴볼 수 있는 행동경제학 대표서"}]'
 ),
 (
     3,
