@@ -46,38 +46,38 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-app: #0d1016;
-  --bg-sidebar: #11151e;
-  --bg-surface: #161b26;
-  --bg-subtle: #1d2331;
-  --bg-elevated: #202736;
-  --ink-primary: #eceef4;
-  --ink-prose: #d4dae6;
-  --ink-secondary: #a8b1c4;
-  --ink-muted: #768098;
-  --ink-inverse: #0d1016;
-  --border-subtle: #262f42;
-  --border-strong: #37435c;
-  --accent-primary: #f1f5f9;
+  --bg-app: #0f0f11;
+  --bg-sidebar: #141417;
+  --bg-surface: #18181b;
+  --bg-subtle: #222226;
+  --bg-elevated: #27272c;
+  --ink-primary: #f2f2f4;
+  --ink-prose: #dcdce0;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #71717a;
+  --ink-inverse: #0f0f11;
+  --border-subtle: #27272c;
+  --border-strong: #3a3a42;
+  --accent-primary: #f4f4f5;
   --accent-primary-hover: #ffffff;
-  --accent-brand: #60a5fa;
-  --accent-soft: #1b2842;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.36);
-  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.52);
+  --accent-brand: #d4a373;
+  --accent-soft: #27231e;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.42);
+  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.56);
 
-  --mark-yellow: rgba(250, 204, 21, 0.24);
-  --mark-yellow-active: rgba(250, 204, 21, 0.42);
-  --mark-yellow-line: #facc15;
-  --mark-green: rgba(52, 211, 153, 0.24);
-  --mark-green-active: rgba(52, 211, 153, 0.42);
-  --mark-green-line: #34d399;
-  --mark-blue: rgba(96, 165, 250, 0.26);
-  --mark-blue-active: rgba(96, 165, 250, 0.46);
-  --mark-blue-line: #60a5fa;
-  --mark-pink: rgba(244, 114, 182, 0.24);
-  --mark-pink-active: rgba(244, 114, 182, 0.42);
-  --mark-pink-line: #f472b6;
+  --mark-yellow: rgba(250, 204, 21, 0.22);
+  --mark-yellow-active: rgba(250, 204, 21, 0.38);
+  --mark-yellow-line: #eab308;
+  --mark-green: rgba(52, 211, 153, 0.20);
+  --mark-green-active: rgba(52, 211, 153, 0.36);
+  --mark-green-line: #10b981;
+  --mark-blue: rgba(167, 139, 250, 0.22);
+  --mark-blue-active: rgba(167, 139, 250, 0.38);
+  --mark-blue-line: #a78bfa;
+  --mark-pink: rgba(244, 114, 182, 0.22);
+  --mark-pink-active: rgba(244, 114, 182, 0.38);
+  --mark-pink-line: #ec4899;
 }
 
 @theme inline {
@@ -171,11 +171,11 @@ mark.insight-mark-active.insight-mark-pink {
 }
 
 ::selection {
-  background-color: rgba(59, 130, 246, 0.25);
+  background-color: rgba(212, 163, 115, 0.28);
 }
 
 [data-theme="dark"] ::selection {
-  background-color: rgba(96, 165, 250, 0.35);
+  background-color: rgba(212, 163, 115, 0.26);
 }
 
 /* 깔끔한 스크롤바 */
@@ -208,4 +208,124 @@ mark.insight-mark-active.insight-mark-pink {
 
 .animate-pop-in {
   animation: pop-in 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* TipTap 실시간 라이브 마크다운 에디터 타이포그래피 */
+.tiptap-editor-content {
+  color: var(--ink-primary);
+  font-size: 14px;
+  line-height: 1.78;
+  word-break: break-word;
+}
+
+.tiptap-editor-content p {
+  margin: 0.45rem 0;
+}
+
+.tiptap-editor-content h1 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.tiptap-editor-content h2 {
+  margin: 0.9rem 0 0.45rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink-primary);
+}
+
+.tiptap-editor-content h3 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.tiptap-editor-content ul {
+  margin: 0.45rem 0;
+  padding-left: 1.25rem;
+  list-style-type: disc;
+}
+
+.tiptap-editor-content ol {
+  margin: 0.45rem 0;
+  padding-left: 1.35rem;
+  list-style-type: decimal;
+}
+
+.tiptap-editor-content li {
+  margin: 0.2rem 0;
+}
+
+.tiptap-editor-content blockquote {
+  margin: 0.65rem 0;
+  border-left: 3px solid var(--accent-brand);
+  background: var(--bg-subtle);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.45rem 0.75rem;
+  color: var(--ink-secondary);
+}
+
+.tiptap-editor-content code {
+  border-radius: 0.3rem;
+  background: var(--bg-subtle);
+  padding: 0.1rem 0.35rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  color: var(--accent-brand);
+}
+
+.tiptap-editor-content pre {
+  margin: 0.65rem 0;
+  overflow-x: auto;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 0.75rem 0.9rem;
+}
+
+.tiptap-editor-content pre code {
+  background: transparent;
+  padding: 0;
+  color: var(--ink-primary);
+}
+
+.tiptap-editor-content hr {
+  margin: 0.9rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.tiptap-editor-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+}
+
+.reading-page .whitespace-pre-line { line-height: var(--reading-leading); }
+.reading-page[data-paper="true"] {
+  background: #fcf6e8;
+  --ink-primary: #29251f;
+  --ink-prose: #332e26;
+  --ink-secondary: #544c40;
+  --ink-muted: #635948;
+  --bg-subtle: #f2ead9;
+}
+.archive-control {
+  border: 1px solid var(--border-subtle);
+  border-radius: .65rem;
+  background: var(--bg-surface);
+  padding: .45rem .75rem;
+  font-size: .875rem;
+}
+.archive-control:is(:hover, [aria-pressed="true"]) {
+  color: var(--accent-brand);
+  border-color: currentColor;
 }

@@ -223,6 +223,7 @@ export interface NoteItem {
   title: string;
   contentMd: string;
   recordedDate: string;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }

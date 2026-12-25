@@ -66,7 +66,7 @@ function TheseusForkDiagram() {
         <text x="355" y="42" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="700">경로 A · 점진적 수리</text>
         <text x="355" y="62" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11">낡은 판자를 하나씩 교체</text>
 
-        <rect x="272" y="140" width="166" height="64" rx="12" fill="rgba(37,99,235,0.1)" stroke="#2563eb" strokeWidth="1.5" />
+        <rect x="272" y="140" width="166" height="64" rx="12" fill="rgba(212,163,115,0.12)" stroke="#d4a373" strokeWidth="1.5" />
         <text x="355" y="166" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="700">경로 B · 폐기 목재 재조립</text>
         <text x="355" y="186" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11">옛 판자를 모아 복원(홉스)</text>
 
@@ -77,7 +77,7 @@ function TheseusForkDiagram() {
         <text x="550" y="42" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="700">항해하는 배 (t₁)</text>
         <text x="550" y="62" textAnchor="middle" fill="var(--ink-secondary)" fontSize="10.5">기능·인과·역사의 연속성</text>
 
-        <rect x="476" y="140" width="148" height="64" rx="12" fill="var(--bg-subtle)" stroke="#2563eb" strokeWidth="1.5" />
+        <rect x="476" y="140" width="148" height="64" rx="12" fill="var(--bg-subtle)" stroke="#d4a373" strokeWidth="1.5" />
         <text x="550" y="166" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="700">복원된 배 (t₁)</text>
         <text x="550" y="186" textAnchor="middle" fill="var(--ink-secondary)" fontSize="10.5">초기 물질의 100% 보존</text>
       </svg>
@@ -268,7 +268,7 @@ function MediaNetworkDiagram() {
               {arr.slice(i + 1).map(([tx, ty], j) => (
                 <line key={j} x1={cx} y1={cy} x2={tx} y2={ty} stroke="#f59e0b" strokeWidth="0.9" opacity="0.45" />
               ))}
-              <circle cx={cx} cy={cy} r="6.5" fill={i % 2 === 0 ? "#f59e0b" : "#3b82f6"} />
+              <circle cx={cx} cy={cy} r="6.5" fill={i % 2 === 0 ? "#d4a373" : "#a1a1aa"} />
             </g>
           ))}
           <text x="90" y="114" textAnchor="middle" fill="var(--ink-muted)" fontSize="10.5">체류 시간 최적화·감정 확산</text>
@@ -410,8 +410,8 @@ function SoldierVsScout() {
             <li>오류 인정: 패배·평판 손실로 인식</li>
           </ul>
         </div>
-        <div className="rounded-xl border border-blue-500/30 bg-blue-500/8 p-4 space-y-2">
-          <p className="font-bold text-blue-600 dark:text-blue-400">정찰병 (베이즈적 갱신)</p>
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 space-y-2">
+          <p className="font-bold text-amber-600 dark:text-amber-300">정찰병 (베이즈적 갱신)</p>
           <ul className="space-y-1 text-[var(--ink-secondary)] list-disc pl-4">
             <li>목표: 실제 지형의 정확한 지도 확보</li>
             <li>증거 수용: 가설 방향과 무관하게 동일한 검증 문턱</li>
@@ -434,7 +434,7 @@ function BaseRateChart() {
       <div className="space-y-3 text-[12.5px]">
         <div className="flex h-8 w-full overflow-hidden rounded-lg border border-[var(--border-subtle)]">
           <div
-            className="flex items-center justify-center bg-blue-500 text-[11px] font-bold text-white"
+            className="flex items-center justify-center bg-amber-600 text-[11px] font-bold text-white"
             style={{ width: "9.1%" }}
             title="진짜 환자 1명 (9.1%)"
           >
@@ -453,9 +453,9 @@ function BaseRateChart() {
             <span className="block text-[var(--ink-muted)]">전체 표본</span>
             <strong className="text-[var(--ink-primary)]">1,000명</strong>
           </div>
-          <div className="rounded-lg bg-blue-500/10 px-3 py-2">
+          <div className="rounded-lg bg-amber-500/10 px-3 py-2">
             <span className="block text-[var(--ink-muted)]">진짜 환자(진양성)</span>
-            <strong className="text-blue-600 dark:text-blue-400">1명 (0.1% × 99%)</strong>
+            <strong className="text-amber-600 dark:text-amber-300">1명 (0.1% × 99%)</strong>
           </div>
           <div className="rounded-lg bg-rose-500/10 px-3 py-2">
             <span className="block text-[var(--ink-muted)]">오진(위양성)</span>
@@ -484,13 +484,13 @@ function PowerTransitionChart() {
         <line x1="50" y1="22" x2="50" y2="186" stroke="var(--border-strong)" strokeWidth="1.2" />
 
         {/* 기존 패권국 */}
-        <path d="M 60 66 C 200 72, 340 82, 540 110" fill="none" stroke="#3b82f6" strokeWidth="3" />
+        <path d="M 60 66 C 200 72, 340 82, 540 110" fill="none" stroke="#d4a373" strokeWidth="3" />
         {/* 부상국 */}
         <path d="M 60 166 C 200 156, 300 110, 540 52" fill="none" stroke="#d97706" strokeWidth="3" />
 
         <circle cx="360" cy="89" r="5" fill="#f43f5e" />
 
-        <text x="72" y="56" fill="#3b82f6" fontSize="11.5" fontWeight="700">기존 패권국</text>
+        <text x="72" y="56" fill="#d4a373" fontSize="11.5" fontWeight="700">기존 패권국</text>
         <text x="72" y="156" fill="#d97706" fontSize="11.5" fontWeight="700">부상국</text>
         <text x="556" y="204" textAnchor="end" fill="var(--ink-muted)" fontSize="11">시간 →</text>
         <text x="42" y="34" textAnchor="end" fill="var(--ink-muted)" fontSize="11">국력</text>

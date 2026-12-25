@@ -5,8 +5,9 @@
  * 좌측 필터·커스텀 카테고리 사이드바와 우측 검색·그리드/리스트 전환 영역으로 구성된다.
  */
 
+import { fetchProgress, type Progress } from "@/lib/api/client";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
   createCategory,
@@ -34,12 +35,50 @@ const KIND_TABS: Array<{ value: LibraryEntryKindFilter; label: string }> = [
 const COLOR_PRESETS = ["#2563EB", "#059669", "#7C3AED", "#DC2626", "#D97706", "#0891B2"] as const;
 
 export function LibraryView() {
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [starred, setStarred] = useState(false);
+  const [status, setStatus] = useState("");
+  const toggleStar = (id: string) => {
+    const next = favorites.includes(id) ? favorites.filter(key => key !== id) : [...favorites, id];
+    try {
+      localStorage.setItem("insight:favorites", JSON.stringify(next));
+      setFavorites(next);
+    } catch { window.alert("즐겨찾기를 저장할 수 없습니다."); }
+  };
+  const [progress, setProgress] = useState<Map<string, Progress>>();
+  const [progressError, setProgressError] = useState(false);
+  const [ready, setReady] = useState(false);
+  const restore = useRef({ y: 0, count: 0 });
   const [kind, setKind] = useState<LibraryEntryKindFilter>("ALL");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [inputQuery, setInputQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  useEffect(() => {
+    let live = true;
+    fetchProgress().then(map => { if (live) setProgress(map); })
+      .catch(() => { if (live) setProgressError(true); });
+    const timer = setTimeout(() => {
+      try {
+        const stars = JSON.parse(localStorage.getItem("insight:favorites") ?? "[]");
+        if (Array.isArray(stars)) setFavorites(stars);
+        const saved = JSON.parse(sessionStorage.getItem("insight:library") ?? "null");
+        if (saved) {
+          setStarred(saved.starred ?? false);
+          setStatus(saved.status ?? "");
+          setKind(saved.kind);
+          setSelectedCategoryId(saved.category);
+          setInputQuery(saved.query);
+          setSubmittedQuery(saved.query);
+          setViewMode(saved.view);
+          restore.current = saved;
+        }
+      } catch { /* 기본 필터 사용 */ }
+      setReady(true);
+    }, 0);
+    return () => { live = false; clearTimeout(timer); };
+  }, []);
   const [showUrlBar, setShowUrlBar] = useState(false);
 
   const [addingCat, setAddingCat] = useState(false);
@@ -55,12 +94,21 @@ export function LibraryView() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
+  const generation = useRef(0);
+  const invalidate = useCallback(() => { generation.current += 1; }, []);
+  const [filters, setFilters] = useState(false);
   const runSearch = useCallback(
     async (
       targetKind: LibraryEntryKindFilter,
       targetCategoryId: string | null,
       targetQuery: string,
     ) => {
+      const request = ++generation.current;
+      const previous = restore.current;
+      restore.current = { y: 0, count: 0 };
+      setLoadingMore(false);
+      setNextCursor(null);
+      setHasNext(false);
       setLoading(true);
       setError(null);
       try {
@@ -70,16 +118,25 @@ export function LibraryView() {
           q: targetQuery,
           size: 20,
         });
+        if (request !== generation.current) return;
+        while (response.hasNext && response.nextCursor && (starred || status || response.items.length < previous.count)) {
+          const page = await fetchLibraryEntries({ kind: targetKind, categoryId: targetCategoryId, q: targetQuery, cursor: response.nextCursor, size: 20 });
+          if (generation.current !== request) return;
+          response.items.push(...page.items);
+          response.hasNext = page.hasNext;
+          response.nextCursor = page.nextCursor;
+        }
         setItems(response.items);
+        if (previous.y) requestAnimationFrame(() => window.scrollTo(0, previous.y));
         setNextCursor(response.nextCursor);
         setHasNext(response.hasNext);
       } catch (err) {
-        setError(toApiError(err, "서재 목록을 불러오지 못했습니다."));
+        if (request === generation.current) setError(toApiError(err, "서재 목록을 불러오지 못했습니다."));
       } finally {
-        setLoading(false);
+        if (request === generation.current) setLoading(false);
       }
     },
-    [],
+    [starred, status],
   );
 
   useEffect(() => {
@@ -95,26 +152,31 @@ export function LibraryView() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    fetchLibraryEntries({ kind, categoryId: selectedCategoryId, q: submittedQuery, size: 20 })
-      .then((response) => {
-        if (!cancelled) {
-          setItems(response.items);
-          setNextCursor(response.nextCursor);
-          setHasNext(response.hasNext);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(toApiError(err, "서재 목록을 불러오지 못했습니다."));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    if (!ready) return;
+    const timer = window.setTimeout(() => void runSearch(kind, selectedCategoryId, submittedQuery), 0);
     return () => {
-      cancelled = true;
+      window.clearTimeout(timer);
+      invalidate();
     };
-  }, [kind, selectedCategoryId, submittedQuery]);
+  }, [kind, selectedCategoryId, submittedQuery, runSearch, invalidate, ready]);
+
+  useEffect(() => {
+    if (!ready || loading) return;
+    const remember = () => {
+      try {
+        sessionStorage.setItem("insight:library", JSON.stringify({
+          query: submittedQuery, kind, starred, status, category: selectedCategoryId, view: viewMode,
+          y: window.scrollY, count: starred || status ? 0 : items.length,
+        }));
+      } catch { /* 세션 저장소 차단 */ }
+    };
+    document.addEventListener("click", remember, true);
+    window.addEventListener("pagehide", remember);
+    return () => {
+      document.removeEventListener("click", remember, true);
+      window.removeEventListener("pagehide", remember);
+    };
+  }, [ready, loading, submittedQuery, kind, selectedCategoryId, viewMode, items.length, starred, status]);
 
   const handleCreateCategory = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -139,6 +201,7 @@ export function LibraryView() {
   };
 
   const handleDeleteCategory = async (id: string) => {
+    if (!window.confirm("카테고리를 삭제할까요? 연결된 글과 노트는 유지되며 분류가 해제됩니다.")) return;
     setCatBusy(true);
     setCatError(null);
     try {
@@ -167,8 +230,12 @@ export function LibraryView() {
     setSubmittedQuery(trimmed);
   };
 
+  const visible = items.filter(item => (!starred || favorites.includes(item.entryId)) &&
+    (!status || !progress || (item.articleId && (progress?.get(item.articleId)?.status ?? "UNREAD") === status)));
+
   const handleLoadMore = async () => {
     if (!hasNext || !nextCursor || loadingMore) return;
+    const request = generation.current;
     setLoadingMore(true);
     try {
       const response = await fetchLibraryEntries({
@@ -178,6 +245,7 @@ export function LibraryView() {
         cursor: nextCursor,
         size: 20,
       });
+      if (request !== generation.current) return;
       setItems((prev) => {
         const seen = new Set(prev.map((i) => i.entryId));
         return [...prev, ...response.items.filter((i) => !seen.has(i.entryId))];
@@ -185,16 +253,17 @@ export function LibraryView() {
       setNextCursor(response.nextCursor);
       setHasNext(response.hasNext);
     } catch (err) {
-      setError(toApiError(err, "다음 페이지를 불러오지 못했습니다."));
+      if (request === generation.current) setError(toApiError(err, "다음 페이지를 불러오지 못했습니다."));
     } finally {
-      setLoadingMore(false);
+      if (request === generation.current) setLoadingMore(false);
     }
   };
 
   return (
     <div className="flex min-h-[calc(100vh-56px)]">
       {/* 좌측 필터 & 카테고리 패널 */}
-      <aside className="sticky top-14 hidden h-[calc(100vh-56px)] w-[250px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 p-5 lg:flex">
+      <aside className={`${filters ? "fixed inset-x-0 top-14 z-20 flex bg-[var(--bg-surface)]" : "hidden"} lg:sticky lg:top-14 h-[calc(100vh-56px)] w-full lg:w-[250px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-[var(--border-subtle)] lg:bg-[var(--bg-surface)]/50 p-5 lg:flex`}>
+        <button className="lg:hidden" onClick={() => setFilters(false)}>결과 보기</button>
         <div className="space-y-1">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--ink-muted)]">
             유형
@@ -317,7 +386,7 @@ export function LibraryView() {
                     disabled={catBusy}
                     aria-label={`${cat.name} 삭제`}
                     onClick={() => void handleDeleteCategory(cat.id)}
-                    className="rounded px-1.5 py-1 text-xs text-[var(--ink-muted)] opacity-0 transition-opacity hover:text-rose-500 group-hover:opacity-100"
+                    className="rounded px-1.5 py-1 text-xs text-[var(--ink-muted)] lg:opacity-0 focus-visible:opacity-100 transition-opacity hover:text-rose-500 group-hover:opacity-100"
                   >
                     ×
                   </button>
@@ -332,13 +401,14 @@ export function LibraryView() {
       <main className="min-w-0 flex-1 space-y-6 px-8 py-8">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">내 서재</h1>
+            <button className="lg:hidden" onClick={() => setFilters(true)}>필터</button>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">내 서재</h1>
             <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--ink-muted)]">
-              {items.length}
+              {visible.length}개 불러옴
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <form onSubmit={handleSubmit} role="search" className="relative flex items-center">
               <SearchIcon className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--ink-muted)]" />
               <input
@@ -346,7 +416,7 @@ export function LibraryView() {
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
                 placeholder="제목 · 표시 문장 · 주석 검색"
-                className="w-[260px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-brand)] focus:outline-none"
+                className="w-full sm:w-[260px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-brand)] focus:outline-none"
               />
             </form>
 
@@ -393,6 +463,16 @@ export function LibraryView() {
           </div>
         </header>
 
+        <div className="flex flex-wrap gap-2">
+          <button className="archive-control" aria-pressed={starred} onClick={() => setStarred(!starred)}>★ 즐겨찾기</button>
+          <select className="archive-control" aria-label="읽기 상태" disabled={!progress} value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="">전체 상태</option>
+            <option value="UNREAD">읽기 전</option>
+            <option value="IN_PROGRESS">읽는 중</option>
+            <option value="COMPLETED">완독</option>
+          </select>
+        </div>
+        {progressError && <p role="status">읽기 진행률을 불러오지 못했습니다.</p>}
         {showUrlBar ? (
           <UrlImportForm
             onSuccess={() => {
@@ -419,10 +499,10 @@ export function LibraryView() {
             <div className="h-36 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
             <div className="h-36 animate-pulse rounded-2xl bg-[var(--bg-surface)]" />
           </div>
-        ) : items.length === 0 ? (
+        ) : visible.length === 0 ? (
           <section className="flex h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             <p className="text-sm text-[var(--ink-muted)]">
-              {submittedQuery ? `“${submittedQuery}” 검색 결과 없음` : "저장된 항목 없음"}
+              {submittedQuery ? `“${submittedQuery}” 검색 결과 없음` : starred || status ? "선택한 조건에 맞는 글이 없습니다" : "저장된 항목 없음"}
             </p>
             {!submittedQuery ? (
               <Link
@@ -442,10 +522,13 @@ export function LibraryView() {
                   : "flex flex-col gap-3"
               }
             >
-              {items.map((item) => (
+              {visible.map((item) => (
                 <LibraryCard
                   key={item.entryId}
                   item={item}
+                  favorite={favorites.includes(item.entryId)}
+                  toggleStar={() => toggleStar(item.entryId)}
+                  progress={progress?.get(item.articleId ?? "")}
                   onPromoted={(updated: LibraryEntryItem) => {
                     setItems((prev) =>
                       prev.map((current) =>

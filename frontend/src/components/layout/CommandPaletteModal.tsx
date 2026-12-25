@@ -7,7 +7,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchLibraryEntries, fetchPublishedArticles } from "@/lib/api/client";
+import { fetchNotes, fetchLibraryEntries, fetchPublishedArticles } from "@/lib/api/client";
 import type { LibrarySearchItem, PublishedArticleSummary } from "@/lib/api/types";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import {
@@ -30,6 +30,7 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
   const { resolvedTheme, toggleTheme } = useTheme();
   const [query, setQuery] = useState("");
   const [articles, setArticles] = useState<PublishedArticleSummary[]>([]);
+  const [notes, setNotes] = useState<import("@/lib/api/types").NoteItem[]>([]);
   const [libraryHits, setLibraryHits] = useState<LibrarySearchItem[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -37,6 +38,8 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
     if (!open) return;
     let cancelled = false;
     inputRef.current?.focus();
+    fetchNotes({}).then(rows => { if (!cancelled) setNotes(rows); })
+      .catch(() => { if (!cancelled) setNotes([]); });
     fetchPublishedArticles()
       .then((list) => {
         if (!cancelled) setArticles(list);
@@ -113,9 +116,7 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              if (e.target.value.trim().length < 2) {
-                setLibraryHits([]);
-              }
+              setLibraryHits([]);
             }}
             placeholder="아티클, 하이라이트, 주석, 페이지 검색..."
             className="w-full bg-transparent text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
@@ -126,6 +127,10 @@ export function CommandPaletteModal({ open, onClose }: CommandPaletteModalProps)
         </div>
 
         <div className="max-h-[60vh] overflow-y-auto p-2 space-y-3">
+          {query.trim() && notes.filter(n => (n.title + " " + n.contentMd).toLowerCase().includes(query.trim().toLowerCase())).slice(0, 5).map(n =>
+            <button key={n.id} className="block w-full truncate rounded-lg p-2 text-left text-sm hover:bg-[var(--bg-subtle)]"
+              onClick={() => navigate("/notes?noteId=" + n.id)}>노트 · {n.title}</button>
+          )}
           {filteredArticles.length > 0 ? (
             <div>
               <p className="px-2.5 py-1 text-[11px] font-medium text-[var(--ink-muted)]">아티클</p>

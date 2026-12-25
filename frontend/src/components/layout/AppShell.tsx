@@ -29,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/", label: "홈", icon: HomeIcon, match: (p: string) => p === "/" },
   { href: "/library", label: "서재", icon: LibraryIcon, match: (p: string) => p.startsWith("/library") },
   { href: "/notes", label: "노트", icon: NotesIcon, match: (p: string) => p.startsWith("/notes") },
+  { href: "/passages", label: "문장", icon: LibraryIcon, match: (p: string) => p === "/passages" },
   { href: "/calendar", label: "캘린더", icon: CalendarIcon, match: (p: string) => p.startsWith("/calendar") },
 ] as const;
 
@@ -58,15 +59,15 @@ function AppShellInner({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-[var(--bg-app)]">
       <header className="sticky top-0 z-30 h-14 w-full shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-6 px-6">
+        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-1 whitespace-nowrap px-2 sm:px-4 xl:px-6">
           {/* 좌측: 브랜드 + 상단 주 메뉴 */}
-          <div className="flex items-center gap-7">
+          <div className="flex items-center gap-1 xl:gap-5">
             <Link
               href="/"
-              className="flex items-center gap-2.5 text-[var(--ink-primary)] transition-opacity hover:opacity-85"
+              aria-label="Insight Log" className="hidden sm:flex items-center gap-2.5 text-[var(--ink-primary)] transition-opacity hover:opacity-85"
             >
               <BrandLogoIcon className="h-6 w-6 shrink-0" />
-              <span className="text-[15px] font-bold tracking-tight">Insight Log</span>
+              <span className="hidden xl:inline text-[15px] font-bold tracking-tight">Insight Log</span>
             </Link>
 
             <nav aria-label="주 내비게이션" className="flex items-center gap-1">
@@ -78,7 +79,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] transition-colors ${
+                    className={`flex min-w-9 flex-col sm:flex-row items-center gap-0.5 sm:gap-1.5 rounded-lg px-1 xl:px-3 py-1.5 text-[11px] sm:text-[13.5px] transition-colors ${
                       active
                         ? "bg-[var(--bg-subtle)] font-semibold text-[var(--ink-primary)]"
                         : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--ink-primary)]"
@@ -93,17 +94,17 @@ function AppShellInner({ children }: { children: ReactNode }) {
           </div>
 
           {/* 우측: 빠른 검색 + URL 가져오기 + 테마 전환 */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex w-[220px] items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-1.5 text-xs text-[var(--ink-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+              className="flex xl:w-[190px] items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-1.5 text-xs text-[var(--ink-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
             >
               <span className="flex items-center gap-2">
                 <SearchIcon className="h-3.5 w-3.5 shrink-0" />
-                <span>검색 · 이동</span>
+                <span className="sr-only lg:not-sr-only">검색 · 이동</span>
               </span>
-              <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium">
+              <kbd className="hidden xl:block rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium">
                 Ctrl K
               </kbd>
             </button>
@@ -114,13 +115,15 @@ function AppShellInner({ children }: { children: ReactNode }) {
               className="flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]"
             >
               <LinkIcon className="h-3.5 w-3.5" />
-              <span>URL 추가</span>
+              <span className="sr-only md:not-sr-only">URL 추가</span>
             </button>
 
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-lg border border-[var(--border-subtle)] px-2 py-1.5 text-xs">테마</summary>
             <div
               role="radiogroup"
               aria-label="테마 선택"
-              className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5"
+              className="absolute right-0 top-10 flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] p-1 shadow-lg"
             >
               {THEME_OPTIONS.map((option) => {
                 const active = preference === option.value;
@@ -132,7 +135,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
                     role="radio"
                     aria-checked={active}
                     title={option.label}
-                    onClick={() => setPreference(option.value)}
+                    onClick={e => { setPreference(option.value); e.currentTarget.closest("details")?.removeAttribute("open"); }}
                     className={`rounded-md p-1.5 transition-colors ${
                       active
                         ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-sm)]"
@@ -144,6 +147,7 @@ function AppShellInner({ children }: { children: ReactNode }) {
                 );
               })}
             </div>
+            </details>
           </div>
         </div>
       </header>

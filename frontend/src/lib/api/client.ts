@@ -162,6 +162,7 @@ export async function updateReadingPosition(
     `/api/v1/articles/${encodeURIComponent(articleId)}/reading-position`,
     {
       method: "PUT",
+      keepalive: true,
       body: JSON.stringify({ blockId }),
     },
   );
@@ -440,10 +441,22 @@ export async function createDirectMemo(payload: {
 }
 
 /**
- * 기존 노트를 부분 수정한다. {@code categoryId} 키를 생략하면 기존 값을 유지한다.
+ * 단건 노트를 최신 버전과 함께 조회한다.
+ */
+export async function fetchNote(noteId: string): Promise<NoteItem> {
+  const { data } = await requestJson<NoteItem>(`/api/v1/notes/${encodeURIComponent(noteId)}`, {
+    method: "GET",
+  });
+  return data;
+}
+
+/**
+ * {@code If-Match} 버전 검증과 함께 기존 노트를 부분 수정한다.
+ * {@code categoryId} 키를 생략하면 기존 값을 유지한다.
  */
 export async function updateNote(
   noteId: string,
+  version: number,
   payload: {
     title?: string;
     contentMd?: string;
@@ -453,16 +466,22 @@ export async function updateNote(
 ): Promise<NoteItem> {
   const { data } = await requestJson<NoteItem>(`/api/v1/notes/${encodeURIComponent(noteId)}`, {
     method: "PATCH",
+    headers: {
+      "If-Match": `"${version}"`,
+    },
     body: JSON.stringify(payload),
   });
   return data;
 }
 
 /**
- * 노트를 삭제한다.
+ * 선택적 {@code If-Match} 버전 검증과 함께 노트를 삭제한다.
  */
-export async function deleteNote(noteId: string): Promise<void> {
-  await requestJson<void>(`/api/v1/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" });
+export async function deleteNote(noteId: string, version?: number): Promise<void> {
+  await requestJson<void>(`/api/v1/notes/${encodeURIComponent(noteId)}`, {
+    method: "DELETE",
+    ...(version !== undefined ? { headers: { "If-Match": `"${version}"` } } : {}),
+  });
 }
 
 /**
@@ -479,16 +498,18 @@ export async function fetchArticleSummaryNote(
 }
 
 /**
- * 아티클 요약 노트를 생성하거나 갱신한다.
+ * 아티클 요약 노트를 생성하거나 갱신한다. 기존 요약 노트 수정 시 {@code If-Match} 버전을 함께 전달한다.
  */
 export async function upsertArticleSummaryNote(
   articleId: string,
   payload: { title?: string; contentMd: string },
+  version?: number,
 ): Promise<NoteItem> {
   const { data } = await requestJson<NoteItem>(
     `/api/v1/articles/${encodeURIComponent(articleId)}/summary`,
     {
       method: "PUT",
+      ...(version !== undefined ? { headers: { "If-Match": `"${version}"` } } : {}),
       body: JSON.stringify(payload),
     },
   );
@@ -513,4 +534,19 @@ export async function fetchMonthlyCalendar(month?: string): Promise<CalendarResp
     method: "GET",
   });
   return data;
+}
+
+/** 현재 사용자의 마지막 읽기 문단 기반 진행률. */
+export type Progress = { articleId: string; status: "COMPLETED" | "IN_PROGRESS" | "UNREAD"; percent: number };
+
+export async function fetchProgress() {
+  const { data } = await requestJson<Progress[]>("/api/v1/archive/progress");
+  return new Map(data.map(row => [row.articleId, row]));
+}
+
+/** 표시 모음과 홈 재방문 위젯의 원문 인용 데이터. */
+export type Passage = import("./types").RecentHighlight & { color: string };
+
+export async function fetchPassages(revisit = false) {
+  return (await requestJson<Passage[]>("/api/v1/archive/passages?revisit=" + revisit)).data;
 }

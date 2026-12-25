@@ -26,7 +26,7 @@ interface BlockRendererProps {
   activeHighlightId: string | null;
   fontSize: ReaderFontSize;
   fontFamily: ReaderFontFamily;
-  onSelectHighlight: (highlight: HighlightItem) => void;
+  onSelectHighlight: (highlight: HighlightItem, element?: HTMLElement | null) => void;
   registerBlockRef: (blockId: string, element: HTMLElement | null) => void;
 }
 
@@ -60,12 +60,12 @@ export function BlockRenderer({
         aria-label={`표시된 문장: ${item.selectedText}${hasMemo ? ", 주석 있음" : ""}`}
         onClick={(event) => {
           event.stopPropagation();
-          onSelectHighlight(item);
+          onSelectHighlight(item, event.currentTarget);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            onSelectHighlight(item);
+            onSelectHighlight(item, event.currentTarget);
           }
         }}
         className={`insight-mark ${getHighlightMarkClass(item.colorCode)} ${

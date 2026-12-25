@@ -6,7 +6,7 @@
  */
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ApiError, importUrlLibraryEntry, saveLinkLibraryEntry, toApiError } from "@/lib/api/client";
 import type { CreateLibraryEntryResponse } from "@/lib/api/types";
 
@@ -33,12 +33,14 @@ export function UrlImportForm({
   const [savingLink, setSavingLink] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<CreateLibraryEntryResponse | null>(null);
+  const inFlightRef = useRef(false);
 
   const canOfferLinkFallback = error !== null && LINK_FALLBACK_CODES.has(error.code);
 
   const runImport = async () => {
     const trimmed = url.trim();
-    if (!trimmed) return;
+    if (!trimmed || inFlightRef.current) return;
+    inFlightRef.current = true;
     setSubmitting(true);
     setError(null);
     setResult(null);
@@ -57,6 +59,7 @@ export function UrlImportForm({
         ),
       );
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -68,7 +71,8 @@ export function UrlImportForm({
 
   const handleSaveLinkOnly = async () => {
     const trimmed = url.trim();
-    if (!trimmed) return;
+    if (!trimmed || inFlightRef.current) return;
+    inFlightRef.current = true;
     setSavingLink(true);
     setError(null);
     try {
@@ -80,6 +84,7 @@ export function UrlImportForm({
     } catch (err) {
       setError(toApiError(err, "링크를 저장하지 못했습니다."));
     } finally {
+      inFlightRef.current = false;
       setSavingLink(false);
     }
   };
@@ -138,7 +143,7 @@ export function UrlImportForm({
                 placeholder="비워 두면 주소 기반 자동 생성"
                 className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--ink-primary)] focus:outline-none"
               />
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={submitting || savingLink}
@@ -156,6 +161,17 @@ export function UrlImportForm({
                   {savingLink ? "저장 중..." : "링크만 저장"}
                 </button>
               </div>
+            </div>
+          ) : error.retryable ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={submitting || savingLink}
+                onClick={() => void runImport()}
+                className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                다시 시도
+              </button>
             </div>
           ) : null}
         </div>

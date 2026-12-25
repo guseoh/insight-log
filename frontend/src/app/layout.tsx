@@ -33,12 +33,14 @@ const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var saved = localStorage.getItem('insightlog-theme');
-    var pref = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+    var pref = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
     var resolved = pref === 'system'
       ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       : pref;
     document.documentElement.setAttribute('data-theme', resolved);
-  } catch (e) {}
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
 })();
 `;
 
@@ -46,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ko"
+      data-theme="dark"
       suppressHydrationWarning
       className={`${notoSansKr.variable} ${notoSerifKr.variable}`}
     >

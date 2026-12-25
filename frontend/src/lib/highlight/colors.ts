@@ -7,6 +7,8 @@ import type { HighlightColor } from "@/lib/api/types";
 export interface HighlightColorOption {
   value: HighlightColor;
   label: string;
+  meaning: string;
+  shortcut: string;
   swatchHex: string;
   lineVar: string;
   markClass: string;
@@ -17,7 +19,9 @@ export const HIGHLIGHT_COLOR_OPTIONS: readonly HighlightColorOption[] = [
   {
     value: "YELLOW",
     label: "노랑",
-    swatchHex: "#facc15",
+    meaning: "핵심 개념",
+    shortcut: "1",
+    swatchHex: "#eab308",
     lineVar: "var(--mark-yellow-line)",
     markClass: "insight-mark-yellow",
     bgVar: "var(--mark-yellow)",
@@ -25,15 +29,19 @@ export const HIGHLIGHT_COLOR_OPTIONS: readonly HighlightColorOption[] = [
   {
     value: "GREEN",
     label: "초록",
-    swatchHex: "#34d399",
+    meaning: "근거·사례",
+    shortcut: "2",
+    swatchHex: "#10b981",
     lineVar: "var(--mark-green-line)",
     markClass: "insight-mark-green",
     bgVar: "var(--mark-green)",
   },
   {
     value: "BLUE",
-    label: "파랑",
-    swatchHex: "#60a5fa",
+    label: "보라",
+    meaning: "질문·반론",
+    shortcut: "3",
+    swatchHex: "#a78bfa",
     lineVar: "var(--mark-blue-line)",
     markClass: "insight-mark-blue",
     bgVar: "var(--mark-blue)",
@@ -41,7 +49,9 @@ export const HIGHLIGHT_COLOR_OPTIONS: readonly HighlightColorOption[] = [
   {
     value: "PINK",
     label: "분홍",
-    swatchHex: "#f472b6",
+    meaning: "인상적 문장",
+    shortcut: "4",
+    swatchHex: "#ec4899",
     lineVar: "var(--mark-pink-line)",
     markClass: "insight-mark-pink",
     bgVar: "var(--mark-pink)",

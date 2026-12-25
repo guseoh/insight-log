@@ -14,11 +14,14 @@ import { formatKstDate } from "@/lib/format/date";
 import { ExternalLinkIcon } from "@/components/layout/Icons";
 
 interface LibraryCardProps {
+  favorite: boolean;
+  toggleStar: () => void;
+  progress?: import("@/lib/api/client").Progress;
   item: LibrarySearchItem;
   onPromoted?: (updated: LibraryEntryItem) => void;
 }
 
-export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
+export function LibraryCard({ item, onPromoted, progress, favorite, toggleStar }: LibraryCardProps) {
   const [promoting, setPromoting] = useState(false);
   const [promoteError, setPromoteError] = useState<string | null>(null);
 
@@ -41,7 +44,7 @@ export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
   };
 
   return (
-    <article className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)]">
+    <article className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 hover:-translate-y-0.5 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)]">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -74,6 +77,7 @@ export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
               </span>
             ) : null}
           </div>
+          <button aria-label={item.title + " 즐겨찾기"} className="text-lg text-[var(--accent-brand)]" aria-pressed={favorite} onClick={toggleStar}>{favorite ? "★" : "☆"}</button>
           <time dateTime={item.lastActivityAt}>{formatKstDate(item.lastActivityAt)}</time>
         </div>
 
@@ -145,6 +149,12 @@ export function LibraryCard({ item, onPromoted }: LibraryCardProps) {
           {promoteError}
         </p>
       ) : null}
+      {isReader && progress && (
+        <div className="flex items-center gap-3 text-xs text-[var(--ink-secondary)]">
+          <progress className="min-w-0 flex-1 accent-[var(--accent-brand)]" aria-label="읽기 진행률" value={progress.percent} max={100}/>
+          {progress.status === "COMPLETED" ? "완독" : progress.status === "UNREAD" ? "읽기 전" : progress.percent + "% 읽음"}
+        </div>
+      )}
     </article>
   );
 }
