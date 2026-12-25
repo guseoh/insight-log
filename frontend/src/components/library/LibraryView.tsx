@@ -192,9 +192,9 @@ export function LibraryView() {
   };
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-[calc(100vh-56px)]">
       {/* 좌측 필터 & 카테고리 패널 */}
-      <aside className="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 p-5 lg:flex">
+      <aside className="sticky top-14 hidden h-[calc(100vh-56px)] w-[250px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 p-5 lg:flex">
         <div className="space-y-1">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-[var(--ink-muted)]">
             유형

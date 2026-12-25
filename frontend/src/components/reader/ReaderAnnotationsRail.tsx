@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * 리더 우측 고정 3탭 인스펙터 레일 컴포넌트.
- * 1) 하이라이트 & 주석 목록·인라인 편집, 2) Markdown 요약 노트 작성/미리보기, 3) 관련 자료·핵심 포인트·생각 질문을 제공한다.
+ * 리더 우측 실시간 분할 노트 정리 스튜디오 패널 컴포넌트.
+ * 아티클을 읽으면서 바로 Markdown 노트를 작성·미리보기(`Ctrl+S` 저장)하고,
+ * 저장된 하이라이트를 원클릭으로 노트에 인용 삽입할 수 있다.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   deleteArticleSummaryNote,
@@ -23,7 +24,7 @@ import { getHighlightLineVar, HIGHLIGHT_COLOR_OPTIONS } from "@/lib/highlight/co
 import { SimpleMarkdown } from "@/components/markdown/SimpleMarkdown";
 import { ExternalLinkIcon, TrashIcon } from "@/components/layout/Icons";
 
-export type ReaderRailTab = "annotations" | "summary" | "sources";
+export type ReaderRailTab = "summary" | "annotations" | "sources";
 
 const MAX_MEMO_LENGTH = 1000;
 
@@ -41,6 +42,7 @@ interface AnnotationCardProps {
   errorMessage: string | null;
   versionConflict: boolean;
   onSelect: () => void;
+  onInsertToNote: () => void;
   onChangeColor: (color: HighlightColor) => void;
   onSaveMemo: (memo: string) => void;
   onRemoveMemoOnly: () => void;
@@ -56,6 +58,7 @@ function AnnotationCard({
   errorMessage,
   versionConflict,
   onSelect,
+  onInsertToNote,
   onChangeColor,
   onSaveMemo,
   onRemoveMemoOnly,
@@ -67,8 +70,7 @@ function AnnotationCard({
 
   useEffect(() => {
     if (active && focusMemoNonce > 0) {
-      const textarea = document.getElementById(`rail-memo-${highlight.id}`);
-      textarea?.focus();
+      document.getElementById(`rail-memo-${highlight.id}`)?.focus();
     }
   }, [active, focusMemoNonce, highlight.id]);
 
@@ -81,29 +83,45 @@ function AnnotationCard({
       onClick={onSelect}
       className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
         active
-          ? "border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--accent-brand)]/30"
-          : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
+          ? "border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--accent-brand)]/35"
+          : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 hover:border-[var(--border-strong)]"
       }`}
     >
-      <div className="flex items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className="mt-1 h-auto w-1 shrink-0 self-stretch rounded-full"
-          style={{ backgroundColor: lineVar }}
-        />
-        <p className="line-clamp-3 text-[13px] leading-relaxed text-[var(--ink-primary)]">
-          “{highlight.selectedText}”
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="mt-1 w-1 shrink-0 self-stretch rounded-full"
+            style={{ backgroundColor: lineVar }}
+          />
+          <p className="line-clamp-3 text-[13px] leading-relaxed text-[var(--ink-primary)]">
+            “{highlight.selectedText}”
+          </p>
+        </div>
+        <button
+          type="button"
+          title="오른쪽 노트에 인용 삽입"
+          onClick={(e) => {
+            e.stopPropagation();
+            onInsertToNote();
+          }}
+          className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-brand)] hover:text-[var(--accent-brand)]"
+        >
+          + 노트
+        </button>
       </div>
 
       {!active && highlight.inlineMemo ? (
-        <p className="mt-2.5 pl-3.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        <p className="mt-2 pl-3.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
           {highlight.inlineMemo}
         </p>
       ) : null}
 
       {active ? (
-        <div className="mt-3 space-y-2.5 border-t border-[var(--border-subtle)] pt-3" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="mt-3 space-y-2.5 border-t border-[var(--border-subtle)] pt-3"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5" role="radiogroup" aria-label="형광펜 색상">
               {HIGHLIGHT_COLOR_OPTIONS.map((opt) => {
@@ -121,7 +139,9 @@ function AnnotationCard({
                     }}
                     style={{ backgroundColor: opt.swatchHex }}
                     className={`h-4 w-4 rounded-full transition-transform disabled:opacity-40 ${
-                      isSelected ? "scale-125 ring-2 ring-[var(--ink-primary)] ring-offset-1 ring-offset-[var(--bg-surface)]" : "opacity-75 hover:opacity-100"
+                      isSelected
+                        ? "scale-125 ring-2 ring-[var(--ink-primary)] ring-offset-1 ring-offset-[var(--bg-surface)]"
+                        : "opacity-75 hover:opacity-100"
                     }`}
                   />
                 );
@@ -156,13 +176,16 @@ function AnnotationCard({
           </div>
 
           {errorMessage ? (
-            <div role="alert" className="space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-[var(--ink-primary)]">
+            <div
+              role="alert"
+              className="space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px]"
+            >
               <p>{errorMessage}</p>
               {versionConflict ? (
                 <button
                   type="button"
                   onClick={onReloadLatest}
-                  className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-amber-700"
+                  className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white"
                 >
                   최신 내용 불러오기
                 </button>
@@ -172,13 +195,13 @@ function AnnotationCard({
 
           {confirmingDelete ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px]">
-              <span className="text-[var(--ink-primary)]">삭제할까요?</span>
+              <span>삭제할까요?</span>
               <div className="flex gap-1.5">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => setConfirmingDelete(false)}
-                  className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--ink-secondary)]"
+                  className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5"
                 >
                   취소
                 </button>
@@ -186,7 +209,7 @@ function AnnotationCard({
                   type="button"
                   disabled={busy}
                   onClick={onDelete}
-                  className="rounded bg-rose-600 px-2 py-0.5 font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+                  className="rounded bg-rose-600 px-2 py-0.5 font-medium text-white disabled:opacity-50"
                 >
                   삭제
                 </button>
@@ -199,7 +222,7 @@ function AnnotationCard({
                 disabled={busy}
                 aria-label="하이라이트 삭제"
                 onClick={() => setConfirmingDelete(true)}
-                className="rounded-lg p-1.5 text-[var(--ink-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-40"
+                className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-40"
               >
                 <TrashIcon className="h-3.5 w-3.5" />
               </button>
@@ -222,6 +245,7 @@ function AnnotationCard({
 interface ReaderAnnotationsRailProps {
   articleId: string;
   articleTitle: string;
+  paneWidthClass: string;
   activeTab: ReaderRailTab;
   onTabChange: (tab: ReaderRailTab) => void;
   highlights: HighlightItem[];
@@ -246,6 +270,7 @@ interface ReaderAnnotationsRailProps {
 export function ReaderAnnotationsRail({
   articleId,
   articleTitle,
+  paneWidthClass,
   activeTab,
   onTabChange,
   highlights,
@@ -274,6 +299,7 @@ export function ReaderAnnotationsRail({
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [summaryMsg, setSummaryMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [confirmDeleteSummary, setConfirmDeleteSummary] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -285,9 +311,7 @@ export function ReaderAnnotationsRail({
           setSummaryContent(res.note?.contentMd ?? "");
         }
       })
-      .catch(() => {
-        // 조용히 유지
-      })
+      .catch(() => undefined)
       .finally(() => {
         if (!cancelled) setSummaryLoading(false);
       });
@@ -304,7 +328,12 @@ export function ReaderAnnotationsRail({
     });
   }, [activeHighlightId, activeTab]);
 
-  const handleSaveSummary = async () => {
+  const isDirty =
+    summaryNote === null
+      ? summaryContent.trim().length > 0
+      : summaryTitle !== summaryNote.title || summaryContent !== summaryNote.contentMd;
+
+  const handleSaveSummary = useCallback(async () => {
     const trimmed = summaryContent.trim();
     if (!trimmed) {
       setSummaryMsg({ kind: "err", text: "내용을 입력해 주세요." });
@@ -325,11 +354,50 @@ export function ReaderAnnotationsRail({
     } catch (err) {
       setSummaryMsg({
         kind: "err",
-        text: err instanceof ApiError ? err.message : "저장에 실패했습니다.",
+        text: err instanceof ApiError ? err.message : "저장 실패",
       });
     } finally {
       setSummaryBusy(false);
     }
+  }, [articleId, articleTitle, onSummarySaved, summaryContent, summaryTitle]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        if (activeTab === "summary") {
+          event.preventDefault();
+          void handleSaveSummary();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeTab, handleSaveSummary]);
+
+  const insertSnippet = (snippet: string) => {
+    setSummaryMode("write");
+    setSummaryContent((prev) => {
+      const prefix = prev.trim().length === 0 ? "" : prev.endsWith("\n") ? "\n" : "\n\n";
+      return `${prev}${prefix}${snippet}`;
+    });
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const insertHighlightQuote = (h: HighlightItem) => {
+    const lines = [`> ${h.selectedText}`];
+    if (h.inlineMemo) {
+      lines.push("", `- ${h.inlineMemo}`);
+    }
+    onTabChange("summary");
+    insertSnippet(lines.join("\n"));
+  };
+
+  const insertAllHighlights = () => {
+    if (highlights.length === 0) return;
+    const block = highlights
+      .map((h) => (h.inlineMemo ? `> ${h.selectedText}\n\n- ${h.inlineMemo}` : `> ${h.selectedText}`))
+      .join("\n\n");
+    insertSnippet(`## 발췌 하이라이트\n\n${block}`);
   };
 
   const handleDeleteSummary = async () => {
@@ -345,7 +413,7 @@ export function ReaderAnnotationsRail({
     } catch (err) {
       setSummaryMsg({
         kind: "err",
-        text: err instanceof ApiError ? err.message : "삭제에 실패했습니다.",
+        text: err instanceof ApiError ? err.message : "삭제 실패",
       });
     } finally {
       setSummaryBusy(false);
@@ -353,17 +421,18 @@ export function ReaderAnnotationsRail({
   };
 
   const tabs: ReadonlyArray<{ id: ReaderRailTab; label: string; badge?: number }> = [
-    { id: "annotations", label: "주석", badge: highlights.length },
-    { id: "summary", label: "요약" },
-    { id: "sources", label: "자료", badge: relatedResources.length },
+    { id: "summary", label: "노트 정리" },
+    { id: "annotations", label: "하이라이트", badge: highlights.length },
+    { id: "sources", label: "참고 자료", badge: relatedResources.length },
   ];
 
   return (
     <aside
-      aria-label="리더 보조 패널"
-      className="sticky top-[53px] flex h-[calc(100vh-53px)] w-[340px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/55"
+      aria-label="실시간 노트 정리 스튜디오"
+      className={`flex h-full shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] transition-[width] duration-200 ${paneWidthClass}`}
     >
-      <div role="tablist" className="grid grid-cols-3 border-b border-[var(--border-subtle)] px-2 pt-2">
+      {/* 상단 탭 */}
+      <div role="tablist" className="grid grid-cols-3 border-b border-[var(--border-subtle)] px-3 pt-2">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -381,7 +450,7 @@ export function ReaderAnnotationsRail({
             >
               <span>{tab.label}</span>
               {tab.badge !== undefined && tab.badge > 0 ? (
-                <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ink-secondary)]">
+                <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] tabular-nums text-[var(--ink-secondary)]">
                   {tab.badge}
                 </span>
               ) : null}
@@ -390,12 +459,182 @@ export function ReaderAnnotationsRail({
         })}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
-        {activeTab === "annotations" ? (
-          highlights.length === 0 ? (
-            <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] text-center text-xs text-[var(--ink-muted)]">
+      {/* 본문 */}
+      {activeTab === "summary" ? (
+        summaryLoading ? (
+          <div className="p-5">
+            <div className="h-64 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col p-4">
+            {/* 노트 제목 */}
+            <input
+              type="text"
+              maxLength={200}
+              value={summaryTitle}
+              onChange={(e) => setSummaryTitle(e.target.value)}
+              placeholder="노트 제목"
+              className="w-full bg-transparent pb-2 text-[15px] font-bold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+            />
+
+            {/* Markdown 퀵 툴바 + 작성/미리보기 전환 */}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-y border-[var(--border-subtle)] py-2">
+              <div className="flex items-center gap-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => insertSnippet("## ")}
+                  className="rounded px-2 py-1 font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                >
+                  H2
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertSnippet("**핵심**")}
+                  className="rounded px-2 py-1 font-bold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                >
+                  B
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertSnippet("- ")}
+                  className="rounded px-2 py-1 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                >
+                  목록
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertSnippet("> ")}
+                  className="rounded px-2 py-1 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                >
+                  인용
+                </button>
+                {highlights.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={insertAllHighlights}
+                    className="rounded bg-[var(--accent-soft)] px-2 py-1 font-medium text-[var(--accent-brand)] hover:opacity-85"
+                  >
+                    + 표시 가져오기
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setSummaryMode("write")}
+                  className={`rounded-md px-2 py-0.5 font-medium ${
+                    summaryMode === "write"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-sm)]"
+                      : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  작성
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSummaryMode("preview")}
+                  className={`rounded-md px-2 py-0.5 font-medium ${
+                    summaryMode === "preview"
+                      ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-sm)]"
+                      : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  미리보기
+                </button>
+              </div>
+            </div>
+
+            {/* 에디터 / 미리보기 영역 */}
+            <div className="min-h-0 flex-1">
+              {summaryMode === "write" ? (
+                <textarea
+                  ref={textareaRef}
+                  value={summaryContent}
+                  onChange={(e) => setSummaryContent(e.target.value)}
+                  placeholder={"## 핵심 요약\n\n- 읽으면서 떠오른 생각이나 핵심 논점을 정리하세요.\n- Ctrl+S로 바로 저장됩니다."}
+                  className="h-full w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-4 font-sans text-[13.5px] leading-[1.8] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-brand)] focus:outline-none"
+                />
+              ) : (
+                <div className="h-full overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-4">
+                  {summaryContent.trim() ? (
+                    <SimpleMarkdown content={summaryContent} />
+                  ) : (
+                    <p className="text-xs text-[var(--ink-muted)]">미리 볼 내용이 없습니다.</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 하단 저장 바 */}
+            <div className="mt-3 flex items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2 text-[11px]">
+                {summaryNote && !confirmDeleteSummary ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteSummary(true)}
+                    className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-rose-500/10 hover:text-rose-500"
+                    title="노트 삭제"
+                  >
+                    <TrashIcon className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+                {confirmDeleteSummary ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteSummary(false)}
+                      className="rounded border border-[var(--border-subtle)] px-2 py-0.5"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={summaryBusy}
+                      onClick={() => void handleDeleteSummary()}
+                      className="rounded bg-rose-600 px-2 py-0.5 font-medium text-white"
+                    >
+                      삭제
+                    </button>
+                  </div>
+                ) : summaryMsg ? (
+                  <span
+                    role="status"
+                    className={
+                      summaryMsg.kind === "ok"
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-500"
+                    }
+                  >
+                    {summaryMsg.text}
+                  </span>
+                ) : isDirty ? (
+                  <span className="text-amber-600 dark:text-amber-400">저장되지 않음</span>
+                ) : summaryNote ? (
+                  <span className="text-[var(--ink-muted)]">저장됨 · {summaryNote.recordedDate}</span>
+                ) : (
+                  <span className="text-[var(--ink-muted)]">Ctrl+S 저장</span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={summaryBusy}
+                onClick={() => void handleSaveSummary()}
+                className="rounded-lg bg-[var(--accent-primary)] px-4 py-1.5 text-xs font-medium text-[var(--ink-inverse)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
+              >
+                {summaryBusy ? "저장 중..." : summaryNote ? "노트 저장" : "노트 저장"}
+              </button>
+            </div>
+          </div>
+        )
+      ) : null}
+
+      {activeTab === "annotations" ? (
+        <div className="flex-1 overflow-y-auto p-4">
+          {highlights.length === 0 ? (
+            <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
               <p>저장된 하이라이트가 없습니다</p>
-              <p className="mt-1 text-[11px]">본문 구절을 드래그해 표시</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -409,6 +648,7 @@ export function ReaderAnnotationsRail({
                   errorMessage={item.id === activeHighlightId ? memoError : null}
                   versionConflict={item.id === activeHighlightId ? versionConflict : false}
                   onSelect={() => onSelectHighlight(item)}
+                  onInsertToNote={() => insertHighlightQuote(item)}
                   onChangeColor={(color) => onChangeColor(item, color)}
                   onSaveMemo={(memo) => onSaveMemo(item, memo)}
                   onRemoveMemoOnly={() => onRemoveMemoOnly(item)}
@@ -417,196 +657,85 @@ export function ReaderAnnotationsRail({
                 />
               ))}
             </div>
-          )
-        ) : null}
+          )}
+        </div>
+      ) : null}
 
-        {activeTab === "summary" ? (
-          summaryLoading ? (
-            <div className="h-40 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
-          ) : (
-            <div className="space-y-3">
-              <input
-                type="text"
-                maxLength={200}
-                value={summaryTitle}
-                onChange={(e) => setSummaryTitle(e.target.value)}
-                placeholder="요약 제목"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] focus:border-[var(--accent-brand)] focus:outline-none"
-              />
-
-              <div className="flex items-center justify-between">
-                <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setSummaryMode("write")}
-                    className={`rounded-md px-2.5 py-1 font-medium ${summaryMode === "write" ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-sm)]" : "text-[var(--ink-muted)]"}`}
+      {activeTab === "sources" ? (
+        <div className="flex-1 space-y-5 overflow-y-auto p-4">
+          {relatedResources.length > 0 ? (
+            <section className="space-y-2.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                연결 자료
+              </h3>
+              <ul className="space-y-2.5">
+                {relatedResources.map((r, idx) => (
+                  <li
+                    key={`${r.type}-${idx}`}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5"
                   >
-                    작성
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSummaryMode("preview")}
-                    className={`rounded-md px-2.5 py-1 font-medium ${summaryMode === "preview" ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-sm)]" : "text-[var(--ink-muted)]"}`}
-                  >
-                    미리보기
-                  </button>
-                </div>
-                {summaryNote ? (
-                  <span className="text-[10px] text-[var(--ink-muted)]">{summaryNote.recordedDate}</span>
-                ) : null}
-              </div>
-
-              {summaryMode === "write" ? (
-                <textarea
-                  rows={12}
-                  value={summaryContent}
-                  onChange={(e) => setSummaryContent(e.target.value)}
-                  placeholder={"## 핵심 정리\n\n- 포인트 1\n- 포인트 2"}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-brand)] focus:outline-none"
-                />
-              ) : (
-                <div className="min-h-[240px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-                  {summaryContent.trim() ? (
-                    <SimpleMarkdown content={summaryContent} />
-                  ) : (
-                    <p className="text-xs text-[var(--ink-muted)]">미리 볼 내용이 없습니다.</p>
-                  )}
-                </div>
-              )}
-
-              {summaryMsg ? (
-                <p
-                  role="status"
-                  className={`text-xs ${summaryMsg.kind === "ok" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"}`}
-                >
-                  {summaryMsg.text}
-                </p>
-              ) : null}
-
-              {confirmDeleteSummary ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs">
-                  <span>요약을 삭제할까요?</span>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteSummary(false)}
-                      className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1"
-                    >
-                      취소
-                    </button>
-                    <button
-                      type="button"
-                      disabled={summaryBusy}
-                      onClick={() => void handleDeleteSummary()}
-                      className="rounded bg-rose-600 px-2 py-1 font-medium text-white"
-                    >
-                      삭제
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between">
-                  {summaryNote ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteSummary(true)}
-                      className="rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-xs text-rose-500 hover:bg-rose-500/10"
-                    >
-                      삭제
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                  <button
-                    type="button"
-                    disabled={summaryBusy}
-                    onClick={() => void handleSaveSummary()}
-                    className="rounded-xl bg-[var(--accent-primary)] px-4 py-1.5 text-xs font-medium text-[var(--ink-inverse)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
-                  >
-                    {summaryBusy ? "저장 중..." : summaryNote ? "수정" : "저장"}
-                  </button>
-                </div>
-              )}
-            </div>
-          )
-        ) : null}
-
-        {activeTab === "sources" ? (
-          <div className="space-y-5">
-            {relatedResources.length > 0 ? (
-              <section className="space-y-2.5">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                  연결 자료
-                </h3>
-                <ul className="space-y-2.5">
-                  {relatedResources.map((r, idx) => (
-                    <li
-                      key={`${r.type}-${idx}`}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
-                    >
-                      <div className="flex items-center gap-2 text-[10px] text-[var(--ink-muted)]">
-                        <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-semibold text-[var(--ink-secondary)]">
-                          {RESOURCE_LABEL[r.type]}
-                        </span>
-                        {r.author ? <span className="truncate">{r.author}</span> : null}
-                      </div>
-                      {r.url ? (
-                        <a
-                          href={r.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1.5 flex items-start gap-1 text-[13px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-brand)]"
-                        >
-                          <span className="leading-snug">{r.title}</span>
-                          <ExternalLinkIcon className="mt-0.5 h-3 w-3 shrink-0" />
-                        </a>
-                      ) : (
-                        <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[var(--ink-primary)]">
-                          {r.title}
-                        </p>
-                      )}
-                      <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
-                        {r.reason}
+                    <div className="flex items-center gap-2 text-[10.5px] text-[var(--ink-muted)]">
+                      <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-semibold text-[var(--ink-secondary)]">
+                        {RESOURCE_LABEL[r.type]}
+                      </span>
+                      {r.author ? <span className="truncate">{r.author}</span> : null}
+                    </div>
+                    {r.url ? (
+                      <a
+                        href={r.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1.5 flex items-start gap-1 text-[13px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-brand)]"
+                      >
+                        <span className="leading-snug">{r.title}</span>
+                        <ExternalLinkIcon className="mt-0.5 h-3 w-3 shrink-0" />
+                      </a>
+                    ) : (
+                      <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[var(--ink-primary)]">
+                        {r.title}
                       </p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+                    )}
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                      {r.reason}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-            {keyTakeaways.length > 0 ? (
-              <section className="space-y-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                  핵심 논점
-                </h3>
-                <ul className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-xs leading-relaxed text-[var(--ink-secondary)] list-disc pl-7">
-                  {keyTakeaways.map((item, idx) => (
-                    <li key={`t-${idx}`}>{item}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+          {keyTakeaways.length > 0 ? (
+            <section className="space-y-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                핵심 논점
+              </h3>
+              <ul className="list-disc space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5 pl-7 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                {keyTakeaways.map((item, idx) => (
+                  <li key={`t-${idx}`}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-            {reflectionPrompts.length > 0 ? (
-              <section className="space-y-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                  사유의 질문
-                </h3>
-                <ul className="space-y-2">
-                  {reflectionPrompts.map((prompt, idx) => (
-                    <li
-                      key={`q-${idx}`}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs leading-relaxed text-[var(--ink-primary)]"
-                    >
-                      {prompt}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+          {reflectionPrompts.length > 0 ? (
+            <section className="space-y-2">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                사유의 질문
+              </h3>
+              <ul className="space-y-2">
+                {reflectionPrompts.map((prompt, idx) => (
+                  <li
+                    key={`q-${idx}`}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--ink-primary)]"
+                  >
+                    {prompt}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
     </aside>
   );
 }

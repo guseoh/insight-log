@@ -1,7 +1,7 @@
 # InsightLog — 아키텍처 결정사항 및 프로젝트 진행 현황
 
 - **저장소:** https://github.com/guseoh/insight-log
-- **문서 버전:** v0.4.0 (데스크톱 에디토리얼 리디자인 · 다크모드 · 도식화 · 플로팅 형광펜)
+- **문서 버전:** v0.5.0 (상단 내비게이션 · 지식 스튜디오 · 좌우 분할 실시간 노트)
 - **최종 업데이트:** 2026-12-25
 - **프로젝트 성격:** 개인 로컬 교양 독서·문장 주석·재방문 아카이브 (로컬 웹 우선, 추후 배포 확장 가능 구조)
 
@@ -109,3 +109,4 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | **Step 6. 카테고리·4색·완독·내보내기 (v0.3 트랙 A)** | DDL 변경 없이 `categories`, `learning_activity_logs` 활성화: 카테고리 CRUD/지정/서재 필터, 완독 토글(`ARTICLE_COMPLETED`), 4색 하이라이트(`YELLOW`/`GREEN`/`BLUE`/`PINK`) 및 주석 보존 PATCH, Markdown 내보내기 | **완료** | 백엔드 **57/57**(`Step6TrackAIntegrationTest` 포함, `ddl-auto: validate`) · 프론트엔드 lint/tsc/build **0 에러**, `LearningActivityRecorderPort` 확장 경계 도입 |
 | **Step 7. 통합 노트 & 학습 캘린더 (v0.3 트랙 A)** | `notes`(`ARTICLE_SUMMARY`/`DIRECT_MEMO`) CRUD 및 `/notes` 화면, 월별 학습 활동 집계(`GET /api/v1/calendar?month=YYYY-MM`) 및 `/calendar` 화면 | **완료 (트랙 A v0.3.0 완료)** | 백엔드 **59/59**(`Step7NotesCalendarIntegrationTest` 포함, `ddl-auto: validate`) · 프론트엔드 lint/tsc/build **0 에러** |
 | **Step 8. 데스크톱 에디토리얼 리디자인 (v0.4.0)** | 다크/라이트/시스템 테마(FOUC 방지), 안내 문구 제거, 인라인 플로팅 형광펜 툴바(텍스트 노드 없는 CSS 밑줄), 228px 앱 셸 + `Ctrl+K` 팔레트, 3단 리더 워크벤치(TOC/본문/주석·요약·자료), 12종 SVG 도식·매트릭스, 심화 아티클(1~4 강화 + 6~7 추가), `GET /api/v1/articles` 카탈로그, 마스터-디테일 노트(`/notes`), 캘린더 KPI 대시보드(`/calendar`) | **완료 (v0.4.0 완료)** | 백엔드 **59/59** · 프론트엔드 lint/tsc/build **0 에러** · 브라우저 실화면(다크모드/도식/플로팅 형광펜/노트/캘린더) 검증 완료, 트랙 B/C는 Issue [#8](https://github.com/guseoh/insight-log/issues/8)·[#9](https://github.com/guseoh/insight-log/issues/9)로 관리 |
+| **Step 9. 상단 메뉴 · 스튜디오 홈 · 분할 노트 리더 (v0.5.0)** | 좌측 사이드바 → 56px 상단 내비게이션 바 전환, 블로그형 홈 → 구조화 테이블·Revisit 지식 데스크, 고딕 기본·단락 줄바꿈·`SECTION` 헤더 가독성 개선, 리더 우측 실시간 분할 `노트 정리` 스튜디오(`Ctrl+S`, `+ 표시 가져오기`, `노트 넓게/접기`) | **완료 (v0.5.0 완료)** | 프론트엔드 lint/tsc/build **0 에러** · 기존 하이라이트 오프셋 정합성 및 실화면 검증 완료 |

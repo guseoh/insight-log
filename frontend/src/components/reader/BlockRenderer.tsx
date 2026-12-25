@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * 단일 본문 문단 블록을 렌더링하며 UTF-16 오프셋을 손상시키지 않는 매끄러운 형광펜 마크를 표시하는 컴포넌트.
- * 주석 유무는 DOM 텍스트 노드 없이 CSS 밑줄({@code data-has-memo})로 표현한다.
+ * 단일 본문 문단 블록을 높은 가독성으로 렌더링하며,
+ * UTF-16 오프셋을 손상시키지 않는 매끄러운 형광펜 마크를 표시하는 컴포넌트.
+ * {@code whitespace-pre-line}으로 문단 내 단락 줄바꿈을 보존하고, 주석 유무는 DOM 텍스트 노드 없이 CSS 밑줄로 표시한다.
  */
 
 import type { ArticleBlock, HighlightItem } from "@/lib/api/types";
@@ -10,16 +11,17 @@ import { getHighlightMarkClass } from "@/lib/highlight/colors";
 import { splitBlockSegments } from "@/lib/highlight/segments";
 
 export type ReaderFontSize = "sm" | "md" | "lg";
-export type ReaderFontFamily = "serif" | "sans";
+export type ReaderFontFamily = "sans" | "serif";
 
 const BODY_SIZE_CLASS: Record<ReaderFontSize, string> = {
-  sm: "text-[15.5px] leading-[1.88]",
-  md: "text-[17px] leading-[1.95]",
-  lg: "text-[18.5px] leading-[1.98]",
+  sm: "text-[15px] leading-[1.82]",
+  md: "text-[16.5px] leading-[1.88]",
+  lg: "text-[18px] leading-[1.92]",
 };
 
 interface BlockRendererProps {
   block: ArticleBlock;
+  headingIndex?: number;
   highlights: HighlightItem[];
   activeHighlightId: string | null;
   fontSize: ReaderFontSize;
@@ -30,6 +32,7 @@ interface BlockRendererProps {
 
 export function BlockRenderer({
   block,
+  headingIndex,
   highlights,
   activeHighlightId,
   fontSize,
@@ -76,11 +79,20 @@ export function BlockRenderer({
 
   if (block.blockType === "HEADING") {
     return (
-      <div id={`block-${block.id}`} data-observe-block-id={block.id} className="scroll-mt-24 pt-7 pb-1">
+      <div
+        id={`block-${block.id}`}
+        data-observe-block-id={block.id}
+        className={`scroll-mt-20 ${headingIndex && headingIndex > 1 ? "mt-10 border-t border-[var(--border-subtle)] pt-8" : "pt-2"}`}
+      >
+        {headingIndex ? (
+          <span className="mb-1.5 block text-[11px] font-bold tracking-widest text-[var(--accent-brand)]">
+            SECTION {String(headingIndex).padStart(2, "0")}
+          </span>
+        ) : null}
         <h2
           ref={(el) => registerBlockRef(block.id, el)}
           data-block-id={block.id}
-          className="text-[22px] font-bold leading-snug tracking-tight text-[var(--ink-primary)]"
+          className="text-[20px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink-primary)]"
         >
           {renderedContent}
         </h2>
@@ -90,11 +102,11 @@ export function BlockRenderer({
 
   if (block.blockType === "QUOTE") {
     return (
-      <div id={`block-${block.id}`} data-observe-block-id={block.id} className="scroll-mt-24 my-4">
+      <div id={`block-${block.id}`} data-observe-block-id={block.id} className="scroll-mt-20 my-6">
         <blockquote
           ref={(el) => registerBlockRef(block.id, el)}
           data-block-id={block.id}
-          className={`${proseFontClass} border-l-[3px] border-[var(--accent-brand)] bg-[var(--bg-subtle)]/70 py-4 pl-5 pr-5 rounded-r-xl text-[17.5px] font-medium leading-[1.85] text-[var(--ink-primary)]`}
+          className={`${proseFontClass} whitespace-pre-line rounded-r-xl border-l-[3px] border-[var(--accent-brand)] bg-[var(--bg-subtle)]/75 py-4 pl-5 pr-5 text-[16px] font-medium leading-[1.82] text-[var(--ink-primary)]`}
         >
           {renderedContent}
         </blockquote>
@@ -103,11 +115,11 @@ export function BlockRenderer({
   }
 
   return (
-    <div id={`block-${block.id}`} data-observe-block-id={block.id} className="scroll-mt-24">
+    <div id={`block-${block.id}`} data-observe-block-id={block.id} className="scroll-mt-20">
       <p
         ref={(el) => registerBlockRef(block.id, el)}
         data-block-id={block.id}
-        className={`${proseFontClass} ${BODY_SIZE_CLASS[fontSize]} tracking-[-0.005em] text-[var(--ink-primary)]/95`}
+        className={`${proseFontClass} ${BODY_SIZE_CLASS[fontSize]} whitespace-pre-line tracking-[-0.01em] text-[var(--ink-prose)]`}
       >
         {renderedContent}
       </p>

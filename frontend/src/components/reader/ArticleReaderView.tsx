@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * 데스크톱 3단 리더 워크벤치(`/articles/[articleId]`) 클라이언트 뷰 컴포넌트.
- * 좌측 목차(TOC)·메타 레일, 중앙 에디토리얼 본문·SVG 도식·플로팅 인라인 형광펜 툴바,
- * 우측 주석/요약/참고 자료 탭 인스펙터를 유기적으로 결합한다.
+ * 데스크톱 좌우 분할 읽기·노트 스튜디오(`/articles/[articleId]`) 클라이언트 뷰 컴포넌트.
+ * 좌측 독립 스크롤 아티클 캔버스(고딕 기본 가독성, 목차 칩, SVG 도식, 플로팅 형광펜)와
+ * 우측 독립 스크롤 실시간 노트 정리 스튜디오(`노트 정리` 기본 활성, 하이라이트 인용 삽입)를 나란히 배치한다.
  */
 
 import Link from "next/link";
@@ -59,6 +59,8 @@ import {
 } from "./ReaderAnnotationsRail";
 import { useReadingPositionSync } from "./useReadingPositionSync";
 
+type NotePaneSize = "normal" | "wide" | "hidden";
+
 export function ArticleReaderView() {
   const params = useParams<{ articleId: string }>();
   const searchParams = useSearchParams();
@@ -80,7 +82,8 @@ export function ArticleReaderView() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
-  const [railTab, setRailTab] = useState<ReaderRailTab>("annotations");
+  const [railTab, setRailTab] = useState<ReaderRailTab>("summary");
+  const [notePaneSize, setNotePaneSize] = useState<NotePaneSize>("normal");
   const [memoPanelRevision, setMemoPanelRevision] = useState(0);
   const [focusMemoNonce, setFocusMemoNonce] = useState(0);
   const [memoBusy, setMemoBusy] = useState(false);
@@ -92,11 +95,11 @@ export function ArticleReaderView() {
   const [exporting, setExporting] = useState(false);
 
   const [fontSize, setFontSize] = useState<ReaderFontSize>("md");
-  const [fontFamily, setFontFamily] = useState<ReaderFontFamily>("serif");
+  const [fontFamily, setFontFamily] = useState<ReaderFontFamily>("sans");
   const [keyboardModalOpen, setKeyboardModalOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
 
+  const readerScrollRef = useRef<HTMLDivElement | null>(null);
   const blockElementsRef = useRef<Map<string, HTMLElement>>(new Map());
   const blockTextByIdRef = useRef<Map<string, string>>(new Map());
   const blockOrderByIdRef = useRef<Map<string, number>>(new Map());
@@ -108,7 +111,7 @@ export function ArticleReaderView() {
     setToast(message);
     window.setTimeout(() => {
       setToast((current) => (current === message ? null : current));
-    }, 3200);
+    }, 3000);
   }, []);
 
   const applyArticleResponse = useCallback(
@@ -125,11 +128,6 @@ export function ArticleReaderView() {
       }
       blockTextByIdRef.current = textMap;
       blockOrderByIdRef.current = orderMap;
-
-      const firstHeading = response.blocks.find((b) => b.blockType === "HEADING");
-      if (firstHeading) {
-        setActiveHeadingId(firstHeading.id);
-      }
 
       if (!scrollToInitialTarget) return;
 
@@ -197,9 +195,7 @@ export function ArticleReaderView() {
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(toApiError(err, "아티클을 불러오지 못했습니다."));
-        }
+        if (!cancelled) setLoadError(toApiError(err, "아티클을 불러오지 못했습니다."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -220,35 +216,13 @@ export function ArticleReaderView() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const headingBlocks = useMemo(
-    () => (detail?.blocks ?? []).filter((b) => b.blockType === "HEADING"),
-    [detail?.blocks],
-  );
+  const handleReaderScroll = () => {
+    const el = readerScrollRef.current;
+    if (!el) return;
+    const total = el.scrollHeight - el.clientHeight;
+    setScrollProgress(total > 0 ? Math.min(100, Math.max(0, (el.scrollTop / total) * 100)) : 0);
 
-  useEffect(() => {
-    const onScroll = () => {
-      const doc = document.documentElement;
-      const total = doc.scrollHeight - window.innerHeight;
-      setScrollProgress(total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0);
-
-      for (let i = headingBlocks.length - 1; i >= 0; i -= 1) {
-        const el = document.getElementById(`block-${headingBlocks[i].id}`);
-        if (el && el.getBoundingClientRect().top <= 160) {
-          setActiveHeadingId(headingBlocks[i].id);
-          return;
-        }
-      }
-      if (headingBlocks.length > 0) {
-        setActiveHeadingId(headingBlocks[0].id);
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [headingBlocks]);
-
-  useEffect(() => {
-    if (!floatingAnchor) return;
-    const hideOnScroll = () => {
+    if (floatingAnchor) {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed) {
         setFloatingAnchor(null);
@@ -258,14 +232,23 @@ export function ArticleReaderView() {
       const rect = sel.getRangeAt(0).getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
       setFloatingAnchor({
-        top: rect.top < 76 ? rect.bottom : rect.top,
+        top: rect.top < 116 ? rect.bottom : rect.top,
         left: rect.left + rect.width / 2,
-        placement: rect.top < 76 ? "below" : "above",
+        placement: rect.top < 116 ? "below" : "above",
       });
-    };
-    window.addEventListener("scroll", hideOnScroll, { passive: true });
-    return () => window.removeEventListener("scroll", hideOnScroll);
-  }, [floatingAnchor]);
+    }
+  };
+
+  const headingBlocks = useMemo(
+    () => (detail?.blocks ?? []).filter((b) => b.blockType === "HEADING"),
+    [detail?.blocks],
+  );
+
+  const headingOrderMap = useMemo(() => {
+    const map = new Map<string, number>();
+    headingBlocks.forEach((b, idx) => map.set(b.id, idx + 1));
+    return map;
+  }, [headingBlocks]);
 
   const sortHighlights = useCallback((items: HighlightItem[]) => {
     const orderMap = blockOrderByIdRef.current;
@@ -324,9 +307,9 @@ export function ArticleReaderView() {
     setPendingSelection(result.selection);
     setPendingClientKey(crypto.randomUUID());
     setFloatingAnchor({
-      top: rect.top < 76 ? rect.bottom : rect.top,
+      top: rect.top < 116 ? rect.bottom : rect.top,
       left: rect.left + rect.width / 2,
-      placement: rect.top < 76 ? "below" : "above",
+      placement: rect.top < 116 ? "below" : "above",
     });
   }, [clearSelectionToolbar, showToast]);
 
@@ -370,12 +353,13 @@ export function ArticleReaderView() {
       window.getSelection()?.removeAllRanges();
       clearSelectionToolbar();
       setActiveHighlightId(created.id);
-      setRailTab("annotations");
-      setMemoError(null);
-      setVersionConflict(false);
       if (openMemo) {
+        if (notePaneSize === "hidden") setNotePaneSize("normal");
+        setRailTab("annotations");
         setFocusMemoNonce((n) => n + 1);
       }
+      setMemoError(null);
+      setVersionConflict(false);
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : "하이라이트를 저장하지 못했습니다.";
@@ -459,9 +443,7 @@ export function ArticleReaderView() {
     try {
       await deleteHighlight(target.id, target.version);
       setHighlights((prev) => prev.filter((item) => item.id !== target.id));
-      if (activeHighlightId === target.id) {
-        setActiveHighlightId(null);
-      }
+      if (activeHighlightId === target.id) setActiveHighlightId(null);
     } catch (err) {
       if (err instanceof ApiError) {
         setMemoError(err.message);
@@ -505,7 +487,7 @@ export function ArticleReaderView() {
       );
       showToast("서재에 저장되었습니다.");
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "서재 저장에 실패했습니다.");
+      showToast(err instanceof ApiError ? err.message : "서재 저장 실패");
     } finally {
       setSavingToLibrary(false);
     }
@@ -597,13 +579,16 @@ export function ArticleReaderView() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[740px] space-y-5 px-8 py-14">
-        <div className="h-5 w-24 animate-pulse rounded bg-[var(--bg-subtle)]" />
-        <div className="h-10 w-4/5 animate-pulse rounded bg-[var(--bg-subtle)]" />
-        <div className="h-5 w-2/3 animate-pulse rounded bg-[var(--bg-subtle)]" />
-        <div className="space-y-3 pt-8">
-          <div className="h-28 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
-          <div className="h-28 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+      <div className="flex h-[calc(100vh-56px)]">
+        <div className="flex-1 p-12">
+          <div className="mx-auto max-w-[660px] space-y-4">
+            <div className="h-8 w-3/4 animate-pulse rounded bg-[var(--bg-surface)]" />
+            <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--bg-surface)]" />
+            <div className="mt-8 h-40 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
+          </div>
+        </div>
+        <div className="w-[460px] border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div className="h-64 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
         </div>
       </div>
     );
@@ -640,232 +625,196 @@ export function ArticleReaderView() {
 
   const categoryStyle = getCategoryStyle(detail.article.defaultCategoryName);
   const isCompleted = detail.readingState?.readingStatus === "COMPLETED";
+  const paneWidthClass =
+    notePaneSize === "wide" ? "w-[560px]" : notePaneSize === "normal" ? "w-[440px]" : "w-0";
 
   return (
-    <div className="flex min-h-screen flex-col">
-      {/* 상단 고정 리더 툴바 */}
-      <header className="sticky top-0 z-20 h-[53px] border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/90 backdrop-blur-md">
-        <div className="flex h-full items-center justify-between gap-4 px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/"
-              className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-            >
-              <ArrowLeftIcon className="h-3.5 w-3.5" />
-              <span>홈</span>
-            </Link>
-            <span className="text-[var(--border-strong)]">/</span>
-            <span
-              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-              style={{ color: categoryStyle.accentHex, backgroundColor: categoryStyle.softBg }}
-            >
-              {detail.article.defaultCategoryName}
-            </span>
-            <span className="truncate text-xs font-medium text-[var(--ink-secondary)]">
-              {detail.article.title}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            {/* 글꼴·크기 조절 */}
-            <div className="flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setFontFamily((f) => (f === "serif" ? "sans" : "serif"))}
-                title="본문 서체 전환"
-                className="rounded px-2 py-1 font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+    <div className="flex h-[calc(100vh-56px)] w-full overflow-hidden">
+      {/* 좌측: 독립 스크롤 아티클 읽기 패널 */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* 리더 전용 보조 액션 바 */}
+        <div className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]">
+          <div className="flex h-11 items-center justify-between gap-3 px-5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Link
+                href="/"
+                className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               >
-                {fontFamily === "serif" ? "명조" : "고딕"}
-              </button>
-              <span className="h-3.5 w-px bg-[var(--border-subtle)]" />
-              <button
-                type="button"
-                onClick={() => setFontSize((s) => (s === "lg" ? "md" : "sm"))}
-                disabled={fontSize === "sm"}
-                className="rounded px-1.5 py-1 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                <ArrowLeftIcon className="h-3.5 w-3.5" />
+                <span>목록</span>
+              </Link>
+
+              <select
+                aria-label="내 카테고리"
+                value={detail.readingState?.categoryId ?? ""}
+                disabled={updatingState}
+                onChange={(e) =>
+                  void handleAssignCategory(e.target.value === "" ? null : e.target.value)
+                }
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-primary)] focus:outline-none disabled:opacity-50"
               >
-                A−
-              </button>
-              <button
-                type="button"
-                onClick={() => setFontSize((s) => (s === "sm" ? "md" : "lg"))}
-                disabled={fontSize === "lg"}
-                className="rounded px-1.5 py-1 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
-              >
-                A+
-              </button>
-            </div>
+                <option value="">카테고리 미지정</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
 
-            <button
-              type="button"
-              title="키보드 구절 선택 (Alt+H)"
-              onClick={() => setKeyboardModalOpen(true)}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-            >
-              <HighlighterIcon className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              type="button"
-              disabled={savingToLibrary || Boolean(detail.libraryEntry)}
-              onClick={() => void handleAddToLibrary()}
-              className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                detail.libraryEntry
-                  ? "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]"
-                  : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
-              }`}
-            >
-              <BookmarkIcon className="h-3.5 w-3.5" fill={detail.libraryEntry ? "currentColor" : "none"} />
-              <span>{detail.libraryEntry ? "서재됨" : "서재"}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={updatingState}
-              onClick={() => void handleToggleReadingStatus()}
-              className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                isCompleted
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <CheckIcon className="h-3.5 w-3.5" />
-              <span>{isCompleted ? "완독됨" : "완독"}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={exporting}
-              title="Markdown 내보내기"
-              onClick={() => void handleExportMarkdown()}
-              className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] disabled:opacity-50"
-            >
-              <DownloadIcon className="h-3.5 w-3.5" />
-              <span>MD</span>
-            </button>
-          </div>
-        </div>
-        {/* 읽기 진행 바 */}
-        <div
-          aria-hidden="true"
-          className="h-[2px] w-full bg-transparent"
-        >
-          <div
-            className="h-full transition-[width] duration-150"
-            style={{ width: `${scrollProgress}%`, backgroundColor: categoryStyle.accentHex }}
-          />
-        </div>
-      </header>
-
-      {/* 3단 데스크톱 읽기 워크벤치 */}
-      <div className="flex flex-1">
-        {/* 좌측 목차 & 메타 레일 */}
-        <aside
-          aria-label="문서 목차"
-          className="sticky top-[53px] hidden h-[calc(100vh-53px)] w-[240px] shrink-0 flex-col overflow-y-auto border-r border-[var(--border-subtle)] px-5 py-8 xl:flex"
-        >
-          <div className="space-y-6">
-            <div>
-              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-widest text-[var(--ink-muted)]">
-                목차
-              </p>
-              <nav className="space-y-1">
-                {headingBlocks.map((heading) => {
-                  const active = activeHeadingId === heading.id;
-                  return (
-                    <a
-                      key={heading.id}
-                      href={`#block-${heading.id}`}
-                      onClick={() => setActiveHeadingId(heading.id)}
-                      className={`block border-l-2 py-1 pl-3 text-[12.5px] leading-snug transition-colors ${
-                        active
-                          ? "border-[var(--accent-brand)] font-semibold text-[var(--ink-primary)]"
-                          : "border-transparent text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-secondary)]"
-                      }`}
-                    >
-                      {heading.contentText}
-                    </a>
-                  );
-                })}
-              </nav>
-            </div>
-
-            <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5 text-xs">
-              <div className="flex items-center justify-between text-[var(--ink-muted)]">
-                <span>진행률</span>
-                <span className="font-semibold text-[var(--ink-primary)]">
-                  {Math.round(scrollProgress)}%
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="reader-category-rail" className="block text-[11px] text-[var(--ink-muted)]">
-                  내 카테고리
-                </label>
+              {headingBlocks.length > 1 ? (
                 <select
-                  id="reader-category-rail"
-                  value={detail.readingState?.categoryId ?? ""}
-                  disabled={updatingState}
-                  onChange={(e) => void handleAssignCategory(e.target.value === "" ? null : e.target.value)}
-                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] focus:border-[var(--accent-brand)] focus:outline-none disabled:opacity-50"
+                  aria-label="섹션 바로가기"
+                  defaultValue=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    document.getElementById(`block-${e.target.value}`)?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                    e.target.value = "";
+                  }}
+                  className="max-w-[180px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] focus:outline-none"
                 >
-                  <option value="">미지정</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
+                  <option value="">목차 이동 ({headingBlocks.length})</option>
+                  {headingBlocks.map((h, idx) => (
+                    <option key={h.id} value={h.id}>
+                      {idx + 1}. {h.contentText}
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="flex items-center justify-between text-[var(--ink-muted)]">
-                <span>분량</span>
-                <span>약 {detail.article.estimatedReadMinutes}분</span>
-              </div>
-              {detail.article.publishDate ? (
-                <div className="flex items-center justify-between text-[var(--ink-muted)]">
-                  <span>발행</span>
-                  <span>{detail.article.publishDate}</span>
-                </div>
               ) : null}
-              <div className="flex items-center justify-between text-[var(--ink-muted)]">
-                <span>표시</span>
-                <span>{highlights.length}개</span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setFontFamily((f) => (f === "sans" ? "serif" : "sans"))}
+                  className="rounded px-2 py-0.5 font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                >
+                  {fontFamily === "sans" ? "고딕" : "명조"}
+                </button>
+                <span className="h-3 w-px bg-[var(--border-subtle)]" />
+                <button
+                  type="button"
+                  onClick={() => setFontSize((s) => (s === "lg" ? "md" : "sm"))}
+                  disabled={fontSize === "sm"}
+                  className="rounded px-1.5 py-0.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                >
+                  A−
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFontSize((s) => (s === "sm" ? "md" : "lg"))}
+                  disabled={fontSize === "lg"}
+                  className="rounded px-1.5 py-0.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-30"
+                >
+                  A+
+                </button>
               </div>
+
+              <button
+                type="button"
+                title="키보드 구절 선택 (Alt+H)"
+                onClick={() => setKeyboardModalOpen(true)}
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              >
+                <HighlighterIcon className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                disabled={savingToLibrary || Boolean(detail.libraryEntry)}
+                onClick={() => void handleAddToLibrary()}
+                className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-60"
+              >
+                <BookmarkIcon
+                  className="h-3.5 w-3.5"
+                  fill={detail.libraryEntry ? "currentColor" : "none"}
+                />
+                <span>{detail.libraryEntry ? "서재됨" : "서재"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={updatingState}
+                onClick={() => void handleToggleReadingStatus()}
+                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium ${
+                  isCompleted
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                <CheckIcon className="h-3.5 w-3.5" />
+                <span>{isCompleted ? "완독됨" : "완독"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={exporting}
+                title="Markdown 내보내기"
+                onClick={() => void handleExportMarkdown()}
+                className="flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              >
+                <DownloadIcon className="h-3.5 w-3.5" />
+                <span>MD</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setNotePaneSize((prev) =>
+                    prev === "normal" ? "wide" : prev === "wide" ? "hidden" : "normal",
+                  )
+                }
+                className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                {notePaneSize === "normal"
+                  ? "노트 넓게"
+                  : notePaneSize === "wide"
+                    ? "노트 접기"
+                    : "노트 열기"}
+              </button>
             </div>
           </div>
-        </aside>
+          {/* 진행률 바 */}
+          <div className="h-[2px] w-full bg-transparent">
+            <div
+              className="h-full transition-[width] duration-150"
+              style={{ width: `${scrollProgress}%`, backgroundColor: categoryStyle.accentHex }}
+            />
+          </div>
+        </div>
 
-        {/* 중앙 에디토리얼 본문 캔버스 */}
-        <main className="min-w-0 flex-1 bg-[var(--bg-app)]">
-          <article className="mx-auto max-w-[740px] px-8 pb-32 pt-10">
-            {/* 히어로 헤더 */}
-            <header className="mb-10 space-y-4 border-b border-[var(--border-subtle)] pb-8">
-              <div className="flex items-center gap-2.5">
+        {/* 독립 스크롤 아티클 시트 */}
+        <div
+          ref={readerScrollRef}
+          onScroll={handleReaderScroll}
+          className="flex-1 overflow-y-auto px-6 py-8"
+        >
+          <article className="mx-auto max-w-[700px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-10 py-10 shadow-[var(--shadow-sm)]">
+            <header className="mb-8 space-y-3 border-b border-[var(--border-subtle)] pb-7">
+              <div className="flex items-center gap-2 text-xs">
                 <span
-                  className="h-1.5 w-6 rounded-full"
-                  style={{ backgroundColor: categoryStyle.accentHex }}
-                />
-                <span
-                  className="text-[11px] font-bold tracking-[0.14em]"
-                  style={{ color: categoryStyle.accentHex }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold"
+                  style={{ color: categoryStyle.accentHex, backgroundColor: categoryStyle.softBg }}
                 >
-                  {categoryStyle.english} · {detail.article.defaultCategoryName}
+                  {detail.article.defaultCategoryName}
                 </span>
-                <span className="text-xs text-[var(--ink-muted)]">
-                  · 약 {detail.article.estimatedReadMinutes}분
+                <span className="text-[var(--ink-muted)]">
+                  약 {detail.article.estimatedReadMinutes}분
                 </span>
                 {detail.article.publishDate ? (
-                  <span className="text-xs text-[var(--ink-muted)]">
-                    · {detail.article.publishDate}
-                  </span>
+                  <span className="text-[var(--ink-muted)]">· {detail.article.publishDate}</span>
                 ) : null}
               </div>
 
-              <h1 className="text-[32px] font-bold leading-[1.28] tracking-[-0.02em] text-[var(--ink-primary)]">
+              <h1 className="text-[28px] font-bold leading-[1.32] tracking-[-0.02em] text-[var(--ink-primary)]">
                 {detail.article.title}
               </h1>
 
               {detail.article.subtitle ? (
-                <p className="text-[17px] leading-[1.6] text-[var(--ink-secondary)]">
+                <p className="text-[15.5px] leading-[1.65] text-[var(--ink-secondary)]">
                   {detail.article.subtitle}
                 </p>
               ) : null}
@@ -890,12 +839,12 @@ export function ArticleReaderView() {
               ) : null}
             </header>
 
-            {/* 본문 + 도식 인터리브 */}
-            <div onMouseUp={handleMouseUp} className="space-y-6">
+            <div onMouseUp={handleMouseUp} className="space-y-5">
               {detail.blocks.map((block) => (
                 <div key={block.id}>
                   <BlockRenderer
                     block={block}
+                    headingIndex={headingOrderMap.get(block.id)}
                     highlights={highlightsByBlockId.get(block.id) ?? []}
                     activeHighlightId={activeHighlightId}
                     fontSize={fontSize}
@@ -906,6 +855,7 @@ export function ArticleReaderView() {
                       setMemoError(null);
                       setVersionConflict(false);
                       setActiveHighlightId(item.id);
+                      if (notePaneSize === "hidden") setNotePaneSize("normal");
                       setRailTab("annotations");
                     }}
                   />
@@ -914,12 +864,15 @@ export function ArticleReaderView() {
               ))}
             </div>
           </article>
-        </main>
+        </div>
+      </div>
 
-        {/* 우측 주석/요약/참고 자료 워크벤치 레일 */}
+      {/* 우측: 실시간 노트 정리 스튜디오 패널 */}
+      {notePaneSize !== "hidden" ? (
         <ReaderAnnotationsRail
           articleId={articleId}
           articleTitle={detail.article.title}
+          paneWidthClass={paneWidthClass}
           activeTab={railTab}
           onTabChange={setRailTab}
           highlights={highlights}
@@ -964,9 +917,8 @@ export function ArticleReaderView() {
             );
           }}
         />
-      </div>
+      ) : null}
 
-      {/* 플로팅 인라인 형광펜 툴바 */}
       {pendingSelection && floatingAnchor && pendingClientKey ? (
         <FloatingHighlightToolbar
           anchor={floatingAnchor}
