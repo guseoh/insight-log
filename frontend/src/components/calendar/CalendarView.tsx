@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * 월별 학습 활동 캘린더({@code /calendar}) 뷰 컴포넌트.
- * Next.js 16 {@code cacheComponents: true} 정적 프리렌더 호환을 위해 초기 월은 서버({@code GET /api/v1/calendar})가
- * KST 현재 월 기준으로 결정해 반환하도록 위임한다.
+ * 데스크톱 월간 학습 활동 대시보드(`/calendar`) 뷰 컴포넌트.
+ * 상단 4개 지표 카드, 확장형 7열 월간 그리드, 우측 일자별 타임라인 인스펙터로 구성된다.
  */
 
 import Link from "next/link";
@@ -11,21 +10,19 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, fetchMonthlyCalendar, toApiError } from "@/lib/api/client";
 import type { ActivityType, CalendarDaySummary, CalendarResponse } from "@/lib/api/types";
 
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 
-const ACTIVITY_LABELS: Record<ActivityType, string> = {
-  HIGHLIGHT_CREATED: "하이라이트 표시",
-  ARTICLE_SUMMARY_SAVED: "아티클 요약 저장",
-  ARTICLE_COMPLETED: "아티클 완독",
-  DIRECT_MEMO_SAVED: "직접 메모 저장",
+const ACTIVITY_META: Record<ActivityType, { label: string; dotColor: string }> = {
+  HIGHLIGHT_CREATED: { label: "하이라이트", dotColor: "#eab308" },
+  ARTICLE_SUMMARY_SAVED: { label: "요약", dotColor: "#6366f1" },
+  ARTICLE_COMPLETED: { label: "완독", dotColor: "#10b981" },
+  DIRECT_MEMO_SAVED: { label: "메모", dotColor: "#3b82f6" },
 };
 
 function shiftMonth(ym: string, delta: number): string {
   const [y, m] = ym.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1 + delta, 1));
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${year}-${month}`;
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 function buildMonthCells(ym: string): Array<string | null> {
@@ -33,9 +30,7 @@ function buildMonthCells(ym: string): Array<string | null> {
   const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const cells: Array<string | null> = [];
-  for (let i = 0; i < firstWeekday; i += 1) {
-    cells.push(null);
-  }
+  for (let i = 0; i < firstWeekday; i += 1) cells.push(null);
   for (let day = 1; day <= daysInMonth; day += 1) {
     cells.push(`${ym}-${String(day).padStart(2, "0")}`);
   }
@@ -62,9 +57,7 @@ export function CalendarView() {
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(toApiError(err, "학습 캘린더를 불러오지 못했습니다."));
-        }
+        if (!cancelled) setError(toApiError(err, "캘린더를 불러오지 못했습니다."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -76,12 +69,20 @@ export function CalendarView() {
 
   const activeMonth = requestedMonth ?? data?.month ?? null;
 
-  const dayMap = useMemo(() => {
+  const { dayMap, highlightCount, completedCount, noteCount } = useMemo(() => {
     const map = new Map<string, CalendarDaySummary>();
+    let highlights = 0;
+    let completed = 0;
+    let notes = 0;
     for (const day of data?.days ?? []) {
       map.set(day.date, day);
+      highlights += day.countsByType.HIGHLIGHT_CREATED ?? 0;
+      completed += day.countsByType.ARTICLE_COMPLETED ?? 0;
+      notes +=
+        (day.countsByType.ARTICLE_SUMMARY_SAVED ?? 0) +
+        (day.countsByType.DIRECT_MEMO_SAVED ?? 0);
     }
-    return map;
+    return { dayMap: map, highlightCount: highlights, completedCount: completed, noteCount: notes };
   }, [data]);
 
   const cells = useMemo(() => (activeMonth ? buildMonthCells(activeMonth) : []), [activeMonth]);
@@ -95,159 +96,191 @@ export function CalendarView() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">학습 캘린더</h1>
-        <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-          날짜별 하이라이트·요약·완독·메모 기록을 조용히 되돌아봅니다.
-        </p>
+    <main className="mx-auto max-w-[1280px] space-y-6 px-8 py-8">
+      <header className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
+        <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">학습 캘린더</h1>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!activeMonth}
+            onClick={() => handleShiftMonth(-1)}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+          >
+            ← 이전
+          </button>
+          <span className="min-w-[84px] text-center text-sm font-bold text-[var(--ink-primary)]">
+            {activeMonth ?? "---- --"}
+          </span>
+          <button
+            type="button"
+            disabled={!activeMonth}
+            onClick={() => handleShiftMonth(1)}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
+          >
+            다음 →
+          </button>
+        </div>
       </header>
 
-      <section className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!activeMonth}
-              onClick={() => handleShiftMonth(-1)}
-              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] hover:bg-zinc-50 hover:text-[var(--ink-primary)] disabled:opacity-40"
-            >
-              ← 이전 달
-            </button>
-            <h2 className="min-w-[88px] text-center text-base font-semibold text-[var(--ink-primary)]">
-              {activeMonth ?? "---- --"}
-            </h2>
-            <button
-              type="button"
-              disabled={!activeMonth}
-              onClick={() => handleShiftMonth(1)}
-              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] hover:bg-zinc-50 hover:text-[var(--ink-primary)] disabled:opacity-40"
-            >
-              다음 달 →
-            </button>
-          </div>
-          {data ? (
-            <div className="flex items-center gap-3 text-xs text-[var(--ink-secondary)]">
-              <span>활동 일수 <strong className="text-[var(--ink-primary)]">{data.activeDays}일</strong></span>
-              <span>총 기록 <strong className="text-[var(--ink-primary)]">{data.totalActivities}건</strong></span>
-            </div>
-          ) : null}
-        </div>
-
-        {error ? (
+      {/* KPI 카드 4종 */}
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: "활동 일수", value: `${data?.activeDays ?? 0}일`, accent: "var(--accent-brand)" },
+          { label: "총 기록", value: `${data?.totalActivities ?? 0}건`, accent: "var(--ink-primary)" },
+          { label: "하이라이트", value: `${highlightCount}건`, accent: "#eab308" },
+          { label: "완독 · 노트", value: `${completedCount + noteCount}건`, accent: "#10b981" },
+        ].map((kpi) => (
           <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50/70 px-3 py-2 text-xs text-red-800"
+            key={kpi.label}
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4 shadow-[var(--shadow-sm)]"
           >
-            {error.message}
+            <p className="text-[11px] font-medium text-[var(--ink-muted)]">{kpi.label}</p>
+            <p className="mt-1.5 text-2xl font-bold tracking-tight" style={{ color: kpi.accent }}>
+              {kpi.value}
+            </p>
           </div>
-        ) : null}
-
-        {loading || !activeMonth ? (
-          <div className="h-56 animate-pulse rounded-xl bg-zinc-100" />
-        ) : (
-          <div className="space-y-2">
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[var(--ink-muted)]">
-              {WEEKDAYS.map((weekday) => (
-                <div key={weekday} className="py-1">
-                  {weekday}
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {cells.map((dateStr, index) => {
-                if (!dateStr) {
-                  return <div key={`empty-${index}`} className="h-12 sm:h-14" />;
-                }
-                const dayNumber = Number(dateStr.slice(-2));
-                const summary = dayMap.get(dateStr);
-                const active = selectedDate === dateStr;
-                const count = summary?.totalCount ?? 0;
-
-                return (
-                  <button
-                    key={dateStr}
-                    type="button"
-                    onClick={() => setSelectedDate(dateStr)}
-                    aria-label={`${dateStr}, 활동 ${count}건`}
-                    className={`flex h-12 flex-col items-center justify-between rounded-xl border p-1.5 text-xs transition-colors sm:h-14 ${
-                      active
-                        ? "border-zinc-900 bg-zinc-900 text-white"
-                        : count > 0
-                          ? "border-amber-200 bg-amber-50/70 text-[var(--ink-primary)] hover:border-amber-400"
-                          : "border-transparent bg-[var(--bg-paper)] text-[var(--ink-secondary)] hover:border-[var(--border-subtle)]"
-                    }`}
-                  >
-                    <span className="font-medium">{dayNumber}</span>
-                    {count > 0 ? (
-                      <span
-                        className={`rounded-full px-1.5 text-[10px] font-semibold ${
-                          active ? "bg-white text-zinc-900" : "bg-amber-200 text-amber-950"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    ) : (
-                      <span className="h-3" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        ))}
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5">
-        <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
-          {selectedDate ? `${selectedDate} 활동 기록` : "선택된 날짜의 활동 기록"}
-        </h2>
-        {!selectedDay ? (
-          <p className="text-sm text-[var(--ink-secondary)]">
-            {data && data.totalActivities === 0
-              ? "이번 달에 기록된 활동이 아직 없습니다."
-              : "활동 배지가 있는 날짜를 선택하면 상세 기록을 볼 수 있습니다."}
-          </p>
-        ) : (
-          <ul className="space-y-2.5">
-            {selectedDay.activities.map((activity) => {
-              const href =
-                activity.targetType === "ARTICLE"
-                  ? `/articles/${activity.targetId}`
-                  : "/notes";
-              return (
-                <li key={activity.id}>
-                  <Link
-                    href={href}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3.5 py-3 transition-colors hover:border-zinc-400"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
-                        <span className="font-medium text-[var(--ink-secondary)]">
-                          {ACTIVITY_LABELS[activity.activityType]}
+      {error ? (
+        <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs">
+          {error.message}
+        </div>
+      ) : null}
+
+      {/* 2단 캘린더 + 타임라인 */}
+      <section className="grid grid-cols-12 gap-6">
+        <div className="col-span-12 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)] lg:col-span-8">
+          <div className="mb-3 flex items-center justify-end gap-4 text-[11px] text-[var(--ink-muted)]">
+            {Object.entries(ACTIVITY_META).map(([key, meta]) => (
+              <span key={key} className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.dotColor }} />
+                {meta.label}
+              </span>
+            ))}
+          </div>
+
+          {loading || !activeMonth ? (
+            <div className="h-[460px] animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+          ) : (
+            <div>
+              <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold tracking-wider text-[var(--ink-muted)]">
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="py-1">
+                    {w}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {cells.map((dateStr, idx) => {
+                  if (!dateStr) {
+                    return <div key={`empty-${idx}`} className="h-24 rounded-xl bg-[var(--bg-subtle)]/25" />;
+                  }
+                  const dayNum = Number(dateStr.slice(-2));
+                  const summary = dayMap.get(dateStr);
+                  const active = selectedDate === dateStr;
+                  const count = summary?.totalCount ?? 0;
+
+                  return (
+                    <button
+                      key={dateStr}
+                      type="button"
+                      onClick={() => setSelectedDate(dateStr)}
+                      aria-label={`${dateStr}, 활동 ${count}건`}
+                      className={`flex h-24 flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
+                        active
+                          ? "border-[var(--accent-brand)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-brand)]/40"
+                          : count > 0
+                            ? "border-[var(--border-subtle)] bg-[var(--bg-app)] hover:border-[var(--border-strong)]"
+                            : "border-transparent bg-[var(--bg-subtle)]/35 hover:border-[var(--border-subtle)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`text-xs font-semibold ${
+                            active
+                              ? "text-[var(--accent-brand)]"
+                              : count > 0
+                                ? "text-[var(--ink-primary)]"
+                                : "text-[var(--ink-muted)]"
+                          }`}
+                        >
+                          {dayNum}
+                        </span>
+                        {count > 0 ? (
+                          <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink-primary)] ring-1 ring-[var(--border-subtle)]">
+                            {count}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {summary ? (
+                        <div className="flex flex-wrap gap-1">
+                          {(Object.keys(summary.countsByType) as ActivityType[]).map((type) => (
+                            <span
+                              key={type}
+                              title={`${ACTIVITY_META[type].label} ${summary.countsByType[type]}건`}
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: ACTIVITY_META[type].dotColor }}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <span />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 우측 일자별 상세 타임라인 */}
+        <aside className="col-span-12 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)] lg:col-span-4">
+          <h2 className="border-b border-[var(--border-subtle)] pb-3 text-sm font-bold text-[var(--ink-primary)]">
+            {selectedDate ?? "날짜 선택"}
+          </h2>
+
+          {!selectedDay ? (
+            <p className="py-16 text-center text-xs text-[var(--ink-muted)]">기록 없음</p>
+          ) : (
+            <ul className="mt-4 space-y-2.5">
+              {selectedDay.activities.map((activity) => {
+                const meta = ACTIVITY_META[activity.activityType];
+                const href =
+                  activity.targetType === "ARTICLE" ? `/articles/${activity.targetId}` : "/notes";
+                return (
+                  <li key={activity.id}>
+                    <Link
+                      href={href}
+                      className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5 transition-colors hover:border-[var(--border-strong)]"
+                    >
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-secondary)]">
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.dotColor }} />
+                          {meta.label}
                         </span>
                         {activity.categoryName && activity.categoryColorHex ? (
-                          <span className="inline-flex items-center gap-1">
+                          <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                             <span
-                              aria-hidden="true"
-                              className="h-2 w-2 rounded-full"
+                              className="h-1.5 w-1.5 rounded-full"
                               style={{ backgroundColor: activity.categoryColorHex }}
                             />
                             {activity.categoryName}
                           </span>
                         ) : null}
                       </div>
-                      <p className="truncate text-sm font-medium text-[var(--ink-primary)]">
+                      <p className="text-[13px] font-semibold leading-snug text-[var(--ink-primary)]">
                         {activity.targetTitle}
                       </p>
-                    </div>
-                    <span className="shrink-0 text-xs text-[var(--ink-muted)]">이동 →</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </aside>
       </section>
     </main>
   );

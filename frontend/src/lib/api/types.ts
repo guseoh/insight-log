@@ -43,6 +43,8 @@ export interface FeaturedArticle {
   relatedResourceCount: number;
 }
 
+export type PublishedArticleSummary = FeaturedArticle;
+
 export interface ResumeEntry {
   entryId: string;
   articleId: string;

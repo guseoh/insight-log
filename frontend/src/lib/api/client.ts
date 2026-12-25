@@ -21,6 +21,7 @@ import type {
   LibrarySearchResponse,
   NoteItem,
   NoteType,
+  PublishedArticleSummary,
   ReadingPositionResponse,
   ReadingStatus,
 } from "./types";
@@ -126,6 +127,16 @@ async function requestJson<T>(
  */
 export async function fetchHome(): Promise<HomeResponse> {
   const { data } = await requestJson<HomeResponse>("/api/v1/home", { method: "GET" });
+  return data;
+}
+
+/**
+ * 발행된 큐레이션 아티클 전체 목록을 최신 발행순으로 조회한다.
+ */
+export async function fetchPublishedArticles(): Promise<PublishedArticleSummary[]> {
+  const { data } = await requestJson<PublishedArticleSummary[]>("/api/v1/articles", {
+    method: "GET",
+  });
   return data;
 }
 

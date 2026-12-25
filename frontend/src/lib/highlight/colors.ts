@@ -8,6 +8,7 @@ export interface HighlightColorOption {
   value: HighlightColor;
   label: string;
   swatchHex: string;
+  lineVar: string;
   markClass: string;
   bgVar: string;
 }
@@ -16,28 +17,32 @@ export const HIGHLIGHT_COLOR_OPTIONS: readonly HighlightColorOption[] = [
   {
     value: "YELLOW",
     label: "노랑",
-    swatchHex: "#fde047",
+    swatchHex: "#facc15",
+    lineVar: "var(--mark-yellow-line)",
     markClass: "insight-mark-yellow",
     bgVar: "var(--mark-yellow)",
   },
   {
     value: "GREEN",
     label: "초록",
-    swatchHex: "#86efac",
+    swatchHex: "#34d399",
+    lineVar: "var(--mark-green-line)",
     markClass: "insight-mark-green",
     bgVar: "var(--mark-green)",
   },
   {
     value: "BLUE",
     label: "파랑",
-    swatchHex: "#93c5fd",
+    swatchHex: "#60a5fa",
+    lineVar: "var(--mark-blue-line)",
     markClass: "insight-mark-blue",
     bgVar: "var(--mark-blue)",
   },
   {
     value: "PINK",
     label: "분홍",
-    swatchHex: "#f9a8d4",
+    swatchHex: "#f472b6",
+    lineVar: "var(--mark-pink-line)",
     markClass: "insight-mark-pink",
     bgVar: "var(--mark-pink)",
   },
@@ -59,4 +64,11 @@ export function getHighlightMarkClass(color: HighlightColor): string {
  */
 export function getHighlightBgVar(color: HighlightColor): string {
   return COLOR_MAP.get(color)?.bgVar ?? "var(--mark-yellow)";
+}
+
+/**
+ * 하이라이트 색상에 대응하는 강조선 CSS 변수 문자열을 반환한다.
+ */
+export function getHighlightLineVar(color: HighlightColor): string {
+  return COLOR_MAP.get(color)?.lineVar ?? "var(--mark-yellow-line)";
 }
