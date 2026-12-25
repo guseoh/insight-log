@@ -34,6 +34,7 @@ import {
   type ParagraphSelection,
 } from "@/lib/highlight/segments";
 import { ArticleReaderHeader } from "./ArticleReaderHeader";
+import { ArticleSummarySection } from "./ArticleSummarySection";
 import { BlockRenderer } from "./BlockRenderer";
 import { HighlightActionBar } from "./HighlightActionBar";
 import { HighlightMemoPanel } from "./HighlightMemoPanel";
@@ -604,6 +605,28 @@ export function ArticleReaderView() {
             />
           ))}
         </div>
+
+        <ArticleSummarySection
+          articleId={articleId}
+          articleTitle={detail.article.title}
+          onSummarySaved={() => {
+            setDetail((prev) =>
+              prev && prev.libraryEntry === null
+                ? {
+                    ...prev,
+                    libraryEntry: {
+                      id: "linked-by-summary",
+                      entryKind: "READER",
+                      sourceUrl: null,
+                      sourceAuthor: null,
+                      sourcePublishedAt: null,
+                      lastActivityAt: new Date().toISOString(),
+                    },
+                  }
+                : prev,
+            );
+          }}
+        />
 
         <RelatedResourcesSection
           relatedResources={detail.article.relatedResources}

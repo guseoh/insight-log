@@ -7,6 +7,8 @@ import type {
   ArticleCategoryResponse,
   ArticleDetailResponse,
   ArticleReadingStatusResponse,
+  ArticleSummaryNoteResponse,
+  CalendarResponse,
   CategoryItem,
   CreateHighlightRequest,
   CreateLibraryEntryResponse,
@@ -17,6 +19,8 @@ import type {
   LibraryEntryItem,
   LibraryEntryKindFilter,
   LibrarySearchResponse,
+  NoteItem,
+  NoteType,
   ReadingPositionResponse,
   ReadingStatus,
 } from "./types";
@@ -389,4 +393,113 @@ export async function exportArticleMarkdown(articleId: string): Promise<string> 
     });
   }
   return response.text();
+}
+
+/**
+ * 사용자의 통합 노트 목록을 유형·카테고리 필터와 함께 조회한다.
+ */
+export async function fetchNotes(params: {
+  type?: NoteType | null;
+  categoryId?: string | null;
+}): Promise<NoteItem[]> {
+  const search = new URLSearchParams();
+  if (params.type) search.set("type", params.type);
+  if (params.categoryId) search.set("categoryId", params.categoryId);
+  const query = search.toString();
+  const { data } = await requestJson<NoteItem[]>(`/api/v1/notes${query ? `?${query}` : ""}`, {
+    method: "GET",
+  });
+  return data;
+}
+
+/**
+ * 독립 직접 메모({@code DIRECT_MEMO})를 생성한다.
+ */
+export async function createDirectMemo(payload: {
+  title: string;
+  contentMd: string;
+  categoryId?: string | null;
+  recordedDate?: string | null;
+}): Promise<NoteItem> {
+  const { data } = await requestJson<NoteItem>("/api/v1/notes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return data;
+}
+
+/**
+ * 기존 노트를 부분 수정한다. {@code categoryId} 키를 생략하면 기존 값을 유지한다.
+ */
+export async function updateNote(
+  noteId: string,
+  payload: {
+    title?: string;
+    contentMd?: string;
+    categoryId?: string | null;
+    recordedDate?: string;
+  },
+): Promise<NoteItem> {
+  const { data } = await requestJson<NoteItem>(`/api/v1/notes/${encodeURIComponent(noteId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  return data;
+}
+
+/**
+ * 노트를 삭제한다.
+ */
+export async function deleteNote(noteId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" });
+}
+
+/**
+ * 아티클에 연결된 요약 노트를 조회한다.
+ */
+export async function fetchArticleSummaryNote(
+  articleId: string,
+): Promise<ArticleSummaryNoteResponse> {
+  const { data } = await requestJson<ArticleSummaryNoteResponse>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}/summary`,
+    { method: "GET" },
+  );
+  return data;
+}
+
+/**
+ * 아티클 요약 노트를 생성하거나 갱신한다.
+ */
+export async function upsertArticleSummaryNote(
+  articleId: string,
+  payload: { title?: string; contentMd: string },
+): Promise<NoteItem> {
+  const { data } = await requestJson<NoteItem>(
+    `/api/v1/articles/${encodeURIComponent(articleId)}/summary`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+  );
+  return data;
+}
+
+/**
+ * 아티클 요약 노트를 삭제한다.
+ */
+export async function deleteArticleSummaryNote(articleId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/articles/${encodeURIComponent(articleId)}/summary`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * 지정 월({@code YYYY-MM})의 학습 활동 캘린더 집계를 조회한다.
+ */
+export async function fetchMonthlyCalendar(month?: string): Promise<CalendarResponse> {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  const { data } = await requestJson<CalendarResponse>(`/api/v1/calendar${query}`, {
+    method: "GET",
+  });
+  return data;
 }
