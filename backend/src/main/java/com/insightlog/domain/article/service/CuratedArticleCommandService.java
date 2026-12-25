@@ -6,6 +6,7 @@ import com.insightlog.domain.article.dto.CreateCuratedArticleResponse;
 import com.insightlog.domain.article.entity.Article;
 import com.insightlog.domain.article.entity.ArticleBlock;
 import com.insightlog.domain.article.entity.ArticleStatus;
+import com.insightlog.domain.article.entity.BlockType;
 import com.insightlog.domain.article.entity.RelatedResource;
 import com.insightlog.domain.article.repository.ArticleBlockRepository;
 import com.insightlog.domain.article.repository.ArticleRepository;
@@ -22,10 +23,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 데일리 큐레이션 아티클(Codex/Dots 자동화 파이프라인 포함)을 생성·발행하는 CQRS-lite Command 서비스.
- * 발행일 중복, 더미 참고 링크({@code example.*}) 차단, 예상 읽기 시간 계산 및 불변 블록 일괄 저장을 수행한다.
+ * 발행일+분야 중복 차단, 이미지 블록 URL 및 더미 참고 링크({@code example.*}) 검증, 예상 읽기 시간 계산,
+ * 불변 블록 일괄 저장을 수행한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,6 +37,7 @@ import java.util.Locale;
 public class CuratedArticleCommandService {
 
     private static final int CHARS_PER_READ_MINUTE = 450;
+    private static final Pattern MARKDOWN_IMAGE_PATTERN = Pattern.compile("^!\\[([^\\]]*)\\]\\((https?://[^)]+)\\)$");
 
     private final Clock clock;
     private final ArticleRepository articleRepository;
@@ -55,7 +60,7 @@ public class CuratedArticleCommandService {
         if (publishDate == null && status == ArticleStatus.PUBLISHED) {
             publishDate = KstTimeConverter.now(clock).toLocalDate();
         }
-        if (publishDate != null && articleRepository.existsByPublishDate(publishDate)) {
+        if (publishDate != null && articleRepository.existsByPublishDateAndDefaultCategoryName(publishDate, categoryName)) {
             throw new BusinessException(ErrorCode.ARTICLE_PUBLISH_DATE_DUPLICATE);
         }
 
@@ -70,7 +75,11 @@ public class CuratedArticleCommandService {
             if (text.isEmpty()) {
                 throw new BusinessException(ErrorCode.VALIDATION_ERROR, "본문 블록 내용은 비어 있을 수 없습니다.");
             }
-            totalChars += text.length();
+            if (input.blockType() == BlockType.IMAGE) {
+                validateImageBlockContent(text);
+            } else {
+                totalChars += text.length();
+            }
             normalizedBlocks.add(new BlockInput(input.blockType(), text));
         }
 
@@ -120,7 +129,8 @@ public class CuratedArticleCommandService {
         LocalDate targetDate = article.getPublishDate() != null
                 ? article.getPublishDate()
                 : KstTimeConverter.now(clock).toLocalDate();
-        if (article.getPublishDate() == null && articleRepository.existsByPublishDate(targetDate)) {
+        if (article.getPublishDate() == null
+                && articleRepository.existsByPublishDateAndDefaultCategoryName(targetDate, article.getDefaultCategoryName())) {
             throw new BusinessException(ErrorCode.ARTICLE_PUBLISH_DATE_DUPLICATE);
         }
         article.publish(targetDate);
@@ -169,6 +179,12 @@ public class CuratedArticleCommandService {
             ));
         }
         return result;
+    }
+
+    private void validateImageBlockContent(String contentText) {
+        Matcher matcher = MARKDOWN_IMAGE_PATTERN.matcher(contentText);
+        String url = matcher.matches() ? matcher.group(2) : contentText;
+        validateResourceUrl(url);
     }
 
     private void validateResourceUrl(String rawUrl) {

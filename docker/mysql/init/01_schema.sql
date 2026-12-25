@@ -53,7 +53,7 @@ CREATE TABLE articles (
     updated_at              DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
     CONSTRAINT pk_articles PRIMARY KEY (id),
-    CONSTRAINT uk_articles_publish_date UNIQUE (publish_date),
+    CONSTRAINT uk_articles_publish_date_category UNIQUE (publish_date, default_category_name),
     CONSTRAINT chk_articles_source_type CHECK (source_type IN ('CURATED', 'USER_CUSTOM')),
     CONSTRAINT chk_articles_status CHECK (status IN ('DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED')),
     CONSTRAINT chk_articles_read_minutes CHECK (estimated_read_minutes > 0),
@@ -74,7 +74,7 @@ CREATE TABLE article_blocks (
     CONSTRAINT pk_article_blocks PRIMARY KEY (id),
     CONSTRAINT fk_article_blocks_article FOREIGN KEY (article_id) REFERENCES articles (id) ON DELETE CASCADE,
     CONSTRAINT uk_article_blocks_order UNIQUE (article_id, block_order),
-    CONSTRAINT chk_article_blocks_type CHECK (block_type IN ('HEADING', 'PARAGRAPH', 'QUOTE')),
+    CONSTRAINT chk_article_blocks_type CHECK (block_type IN ('HEADING', 'PARAGRAPH', 'QUOTE', 'IMAGE')),
     CONSTRAINT chk_article_blocks_order CHECK (block_order >= 0)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
