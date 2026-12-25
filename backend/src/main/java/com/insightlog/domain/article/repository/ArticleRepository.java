@@ -57,7 +57,7 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     );
 
     /**
-     * 동일 발행일에 등록된 아티클 존재 여부를 확인한다.
+     * 동일 발행일과 분야 조합으로 등록된 아티클 존재 여부를 확인한다.
      */
-    boolean existsByPublishDate(LocalDate publishDate);
+    boolean existsByPublishDateAndDefaultCategoryName(LocalDate publishDate, String defaultCategoryName);
 }

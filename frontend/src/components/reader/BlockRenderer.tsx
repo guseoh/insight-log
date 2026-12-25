@@ -100,6 +100,34 @@ export function BlockRenderer({
     );
   }
 
+  if (block.blockType === "IMAGE") {
+    const mdMatch = block.contentText.match(/^!\[([^\]]*)\]\((https?:\/\/[^)]+)\)$/);
+    const src = mdMatch ? mdMatch[2] : block.contentText;
+    const caption = mdMatch ? mdMatch[1].trim() : "";
+    return (
+      <figure
+        id={`block-${block.id}`}
+        data-observe-block-id={block.id}
+        data-visual-block="true"
+        className="scroll-mt-20 my-6 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 shadow-[var(--shadow-sm)]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={caption || "본문 삽화"}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="max-h-[480px] w-full object-contain bg-[var(--bg-app)]"
+        />
+        {caption ? (
+          <figcaption className="border-t border-[var(--border-subtle)] px-4 py-2.5 text-center text-xs leading-relaxed text-[var(--ink-muted)]">
+            {caption}
+          </figcaption>
+        ) : null}
+      </figure>
+    );
+  }
+
   if (block.blockType === "QUOTE") {
     return (
       <div id={`block-${block.id}`} data-observe-block-id={block.id} className="scroll-mt-20 my-6">

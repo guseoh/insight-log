@@ -30,7 +30,7 @@ public enum ErrorCode {
     HIGHLIGHT_CLIENT_KEY_CONFLICT(HttpStatus.CONFLICT, "동일한 요청 키로 다른 내용의 하이라이트가 이미 등록되었습니다.", false),
     LIBRARY_ENTRY_ALREADY_READER(HttpStatus.CONFLICT, "이미 리더 항목으로 승격된 서재 항목입니다.", false),
     CATEGORY_NAME_DUPLICATE(HttpStatus.CONFLICT, "이미 존재하는 카테고리 이름입니다.", false),
-    ARTICLE_PUBLISH_DATE_DUPLICATE(HttpStatus.CONFLICT, "해당 발행일에 이미 등록된 아티클이 있습니다.", false),
+    ARTICLE_PUBLISH_DATE_DUPLICATE(HttpStatus.CONFLICT, "해당 발행일과 분야에 이미 등록된 아티클이 있습니다.", false),
 
     HIGHLIGHT_VERSION_CONFLICT(HttpStatus.PRECONDITION_FAILED, "다른 창에서 이미 수정된 주석입니다. 최신 내용을 확인해 주세요.", false),
     NOTE_VERSION_CONFLICT(HttpStatus.PRECONDITION_FAILED, "다른 창에서 이미 수정된 노트입니다. 최신 내용을 확인해 주세요.", false),

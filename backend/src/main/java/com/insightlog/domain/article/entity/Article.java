@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -26,7 +27,13 @@ import java.util.List;
  */
 @Getter
 @Entity
-@Table(name = "articles")
+@Table(
+        name = "articles",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_articles_publish_date_category",
+                columnNames = {"publish_date", "default_category_name"}
+        )
+)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Article extends BaseTimeEntity {
 
@@ -53,7 +60,7 @@ public class Article extends BaseTimeEntity {
     @Column(name = "status", length = 20, nullable = false)
     private ArticleStatus status;
 
-    @Column(name = "publish_date", unique = true)
+    @Column(name = "publish_date")
     private LocalDate publishDate;
 
     @Column(name = "estimated_read_minutes", nullable = false)

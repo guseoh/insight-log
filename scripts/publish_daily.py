@@ -28,6 +28,22 @@ import urllib.parse
 import urllib.request
 
 KST = timezone(timedelta(hours=9))
+SLUG_CATEGORY_MAP = {
+    "philosophy": "철학",
+    "psychology": "심리학",
+    "economics": "경제",
+    "economy": "경제",
+    "humanities": "인문학",
+    "politics": "정치와 정부",
+    "science": "과학",
+    "history": "역사",
+    "tech": "기술",
+    "technology": "기술",
+    "art": "예술",
+    "sociology": "사회학",
+    "literature": "문학",
+    "international": "국제관계",
+}
 TRACKING_PARAMS = {
     "utm_source",
     "utm_medium",
@@ -89,11 +105,20 @@ def parse_date_from_text(text: str, fallback_date: str) -> str | None:
     return None
 
 
+def parse_category_from_filename(filename_hint: str) -> str | None:
+    m = re.match(r"^\d{4}-\d{1,2}-\d{1,2}-([a-zA-Z0-9_-]+)\.(?:md|json)$", filename_hint.strip())
+    if not m:
+        return None
+    slug = m.group(1).lower()
+    return SLUG_CATEGORY_MAP.get(slug, slug)
+
+
 def parse_dots_markdown(raw_text: str, filename_hint: str = "") -> dict:
     fallback_date = datetime.now(KST).strftime("%Y-%m-%d")
     hint_date = parse_date_from_text(filename_hint, fallback_date)
     if hint_date:
         fallback_date = hint_date
+    hint_category = parse_category_from_filename(filename_hint)
 
     lines = [line.strip() for line in raw_text.replace("\r\n", "\n").split("\n") if line.strip()]
     if len(lines) < 2:
@@ -158,6 +183,16 @@ def parse_dots_markdown(raw_text: str, filename_hint: str = "") -> dict:
             blocks.append({"blockType": "HEADING", "contentText": md_h.group(1).strip()})
             continue
 
+        md_img = re.match(r"^!\[([^\]]*)\]\((https?://[^)]+)\)$", line)
+        if md_img:
+            cleaned_img_url = clean_tracking_url(md_img.group(2))
+            if cleaned_img_url:
+                blocks.append({
+                    "blockType": "IMAGE",
+                    "contentText": f"![{md_img.group(1).strip()}]({cleaned_img_url})",
+                })
+            continue
+
         cleaned = re.sub(r"\s*\[([^\]]+)\]\((https?://[^)]+)\)", "", line)
         cleaned = re.sub(r"\*\*([^*]+)\*\*", r"\1", cleaned).strip()
         if not cleaned:
@@ -172,7 +207,9 @@ def parse_dots_markdown(raw_text: str, filename_hint: str = "") -> dict:
     if not blocks:
         raise ValueError("파싱된 본문 블록이 없습니다.")
 
-    if not categories:
+    if hint_category:
+        default_category = hint_category[:50]
+    elif not categories:
         default_category = "교양"
     elif len(categories) == 1:
         default_category = categories[0][:50]
@@ -282,10 +319,10 @@ def sync_directory(api_base: str, dir_path: Path, status_override: str | None, c
                     continue
             code, body = http_json(f"{api_base}/api/v1/admin/articles", method="POST", payload=payload)
             if 200 <= code < 300:
-                print(f"[PUBLISHED] {file_path.name} -> id={body.get('id')} ({payload['publishDate']})")
+                print(f"[PUBLISHED] {file_path.name} -> id={body.get('id')} ({payload['publishDate']} · {payload['defaultCategoryName']})")
                 summary["published"] += 1
             elif code == 409 and (body or {}).get("code") == "ARTICLE_PUBLISH_DATE_DUPLICATE":
-                print(f"[SKIPPED]   {file_path.name} ({payload['publishDate']} 이미 등록됨)")
+                print(f"[SKIPPED]   {file_path.name} ({payload['publishDate']} · {payload['defaultCategoryName']} 이미 등록됨)")
                 summary["skipped"] += 1
             else:
                 print(f"[FAILED]    {file_path.name} -> HTTP {code}: {body}", file=sys.stderr)
