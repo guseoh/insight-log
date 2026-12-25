@@ -5,7 +5,7 @@
  * 1.5초 디바운스로 마지막 읽기 위치를 서버에 자동 저장하는 커스텀 훅.
  */
 
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { useEffect, type RefObject, type MutableRefObject } from "react";
 import { updateReadingPosition } from "@/lib/api/client";
 
 const READING_POSITION_DEBOUNCE_MS = 1500;
@@ -14,45 +14,44 @@ export function useReadingPositionSync(
   articleId: string,
   enabled: boolean,
   lastSavedBlockIdRef: MutableRefObject<string | null>,
+  container: RefObject<HTMLDivElement | null>,
 ): void {
-  const debounceRef = useRef<number | null>(null);
-
   useEffect(() => {
-    if (!enabled) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (!visible) return;
-        const blockId = (visible.target as HTMLElement).dataset.observeBlockId;
-        if (!blockId || blockId === lastSavedBlockIdRef.current) return;
-
-        if (debounceRef.current !== null) {
-          window.clearTimeout(debounceRef.current);
-        }
-        debounceRef.current = window.setTimeout(() => {
-          void updateReadingPosition(articleId, blockId)
-            .then(() => {
-              lastSavedBlockIdRef.current = blockId;
-            })
-            .catch(() => {
-              // 읽기 위치 저장 실패는 읽기 흐름을 방해하지 않는다.
-            });
-        }, READING_POSITION_DEBOUNCE_MS);
-      },
-      { threshold: [0.5], rootMargin: "-15% 0px -35% 0px" },
-    );
-
-    const nodes = document.querySelectorAll<HTMLElement>("[data-observe-block-id]");
-    nodes.forEach((node) => observer.observe(node));
-
-    return () => {
-      observer.disconnect();
-      if (debounceRef.current !== null) {
-        window.clearTimeout(debounceRef.current);
-      }
+    const root = container.current;
+    if (!enabled || !root) return;
+    let timer: number | undefined;
+    let pending: string | undefined;
+    let disposed = false;
+    const flush = () => {
+      window.clearTimeout(timer);
+      const id = pending;
+      if (!id || id === lastSavedBlockIdRef.current) return;
+      pending = undefined;
+      void updateReadingPosition(articleId, id).then(() => {
+        if (!disposed) lastSavedBlockIdRef.current = id;
+      }).catch(() => {
+        if (!disposed && !pending) pending = id;
+      });
     };
-  }, [articleId, enabled, lastSavedBlockIdRef]);
+    const blocks = Array.from(root.querySelectorAll<HTMLElement>("[data-observe-block-id]"));
+    const track = () => {
+      const line = root.getBoundingClientRect().top + root.clientHeight * 0.3;
+      const block = blocks.find(node => node.getBoundingClientRect().bottom >= line) ?? blocks.at(-1);
+      pending = block?.dataset.observeBlockId;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(flush, READING_POSITION_DEBOUNCE_MS);
+    };
+    root.addEventListener("scroll", track);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("online", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      disposed = true;
+      root.removeEventListener("scroll", track);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", flush);
+      flush();
+    };
+  }, [articleId, enabled, lastSavedBlockIdRef, container]);
 }

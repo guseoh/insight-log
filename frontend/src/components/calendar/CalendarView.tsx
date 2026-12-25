@@ -86,6 +86,14 @@ export function CalendarView() {
   }, [data]);
 
   const cells = useMemo(() => (activeMonth ? buildMonthCells(activeMonth) : []), [activeMonth]);
+  const topics = new Map<string, number>();
+  for (const day of data?.days ?? []) {
+    for (const activity of day.activities) {
+      const key = activity.categoryName ?? "미분류";
+      topics.set(key, (topics.get(key) ?? 0) + 1);
+    }
+  }
+  const ranked = [...topics].sort((a,b) => b[1] - a[1]);
   const selectedDay = selectedDate ? dayMap.get(selectedDate) ?? null : null;
 
   const handleShiftMonth = (delta: number) => {
@@ -96,8 +104,8 @@ export function CalendarView() {
   };
 
   return (
-    <main className="mx-auto max-w-[1280px] space-y-6 px-8 py-8">
-      <header className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
+    <main className="mx-auto max-w-[1280px] space-y-5 px-3 py-4 sm:px-8 sm:py-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)]">학습 캘린더</h1>
         <div className="flex items-center gap-2">
           <button
@@ -149,8 +157,18 @@ export function CalendarView() {
       ) : null}
 
       {/* 2단 캘린더 + 타임라인 */}
+      {!loading && data && ranked.length > 0 && <section className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <h2 className="font-semibold">{data.month} 독서 회고</h2>
+        <p className="text-sm">{data.activeDays}일 동안 글을 {completedCount}회 완독하고 문장 {highlightCount}개를 표시했습니다.</p>
+        <div className="flex flex-wrap gap-3 text-sm">{ranked.slice(0,5).map(([name,count]) =>
+          <span key={name}>{name} · 활동 {count}건</span>)}</div>
+        <details><summary className="cursor-pointer text-sm">이번 달에 다시 읽을 글</summary>
+          {[...new Map(data.days.flatMap(d => d.activities).filter(a => a.targetType === "ARTICLE").map(a => [a.targetId,a.targetTitle]))].map(([id,title]) =>
+            <Link className="block py-1 text-sm text-[var(--accent-brand)]" key={id} href={"/articles/" + id}>{title}</Link>)}
+        </details>
+      </section>}
       <section className="grid grid-cols-12 gap-6">
-        <div className="col-span-12 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)] lg:col-span-8">
+        <div className="col-span-12 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 sm:p-5 shadow-[var(--shadow-sm)] lg:col-span-8">
           <div className="mb-3 flex items-center justify-end gap-4 text-[11px] text-[var(--ink-muted)]">
             {Object.entries(ACTIVITY_META).map(([key, meta]) => (
               <span key={key} className="inline-flex items-center gap-1.5">
@@ -164,17 +182,17 @@ export function CalendarView() {
             <div className="h-[460px] animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
           ) : (
             <div>
-              <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold tracking-wider text-[var(--ink-muted)]">
+              <div className="mb-2 grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[10px] font-semibold tracking-wider text-[var(--ink-muted)]">
                 {WEEKDAYS.map((w) => (
                   <div key={w} className="py-1">
                     {w}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {cells.map((dateStr, idx) => {
                   if (!dateStr) {
-                    return <div key={`empty-${idx}`} className="h-24 rounded-xl bg-[var(--bg-subtle)]/25" />;
+                    return <div key={`empty-${idx}`} className="h-16 sm:h-24 rounded-xl bg-[var(--bg-subtle)]/25" />;
                   }
                   const dayNum = Number(dateStr.slice(-2));
                   const summary = dayMap.get(dateStr);
@@ -187,7 +205,7 @@ export function CalendarView() {
                       type="button"
                       onClick={() => setSelectedDate(dateStr)}
                       aria-label={`${dateStr}, 활동 ${count}건`}
-                      className={`flex h-24 flex-col justify-between rounded-xl border p-2.5 text-left transition-all ${
+                      className={`flex h-16 sm:h-24 flex-col justify-between rounded-xl border p-1 sm:p-2.5 text-left transition-all ${
                         active
                           ? "border-[var(--accent-brand)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-brand)]/40"
                           : count > 0
@@ -208,7 +226,7 @@ export function CalendarView() {
                           {dayNum}
                         </span>
                         {count > 0 ? (
-                          <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink-primary)] ring-1 ring-[var(--border-subtle)]">
+                          <span className="hidden sm:inline rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink-primary)] ring-1 ring-[var(--border-subtle)]">
                             {count}
                           </span>
                         ) : null}
@@ -249,17 +267,20 @@ export function CalendarView() {
               {selectedDay.activities.map((activity) => {
                 const meta = ACTIVITY_META[activity.activityType];
                 const href =
-                  activity.targetType === "ARTICLE" ? `/articles/${activity.targetId}` : "/notes";
+                  activity.targetType === "ARTICLE" ? `/articles/${activity.targetId}` : "/notes?noteId=" + activity.targetId;
                 return (
                   <li key={activity.id}>
                     <Link
                       href={href}
                       className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3.5 transition-colors hover:border-[var(--border-strong)]"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-secondary)]">
                           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.dotColor }} />
                           {meta.label}
+                          <span className="font-normal tabular-nums text-[var(--ink-muted)]">
+                            {activity.createdAt.slice(11, 16)}
+                          </span>
                         </span>
                         {activity.categoryName && activity.categoryColorHex ? (
                           <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">

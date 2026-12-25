@@ -21,6 +21,7 @@ import com.insightlog.global.auth.CurrentUserProvider;
 import com.insightlog.global.common.KstTimeConverter;
 import com.insightlog.global.error.BusinessException;
 import com.insightlog.global.error.ErrorCode;
+import com.insightlog.global.http.IfMatchVersionParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -30,6 +31,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -53,6 +56,7 @@ public class NoteCommandService {
     private final ArticleHighlightLockPort articleHighlightLockPort;
     private final LibraryActivitySyncPort libraryActivitySyncPort;
     private final LearningActivityRecorderPort learningActivityRecorderPort;
+    private final IfMatchVersionParser ifMatchVersionParser;
 
     /**
      * 독립 직접 메모({@link NoteType#DIRECT_MEMO})를 생성하고 {@code DIRECT_MEMO_SAVED} 로그를 기록한다.
@@ -85,15 +89,23 @@ public class NoteCommandService {
     }
 
     /**
-     * 기존 노트의 전달된 필드만 부분 수정한다.
+     * 필수 {@code If-Match} 버전을 검증한 뒤 기존 노트의 전달된 필드만 부분 수정한다.
      * {@code categoryId} 키가 생략되면 기존 값을 유지하고, {@code null}로 명시되면 연결만 해제한다.
      */
-    public NoteItem updateNote(Long noteId, UpdateNoteRequest request) {
+    public NoteItem updateNote(Long noteId, String ifMatchHeader, UpdateNoteRequest request) {
+        long expectedVersion = ifMatchVersionParser.parseRequired(ifMatchHeader);
         Long userId = currentUserProvider.getCurrentUserId();
         LocalDateTime now = KstTimeConverter.now(clock);
 
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOTE_NOT_FOUND));
+
+        if (!Objects.equals(note.getVersion(), expectedVersion)) {
+            throw new BusinessException(
+                    ErrorCode.NOTE_VERSION_CONFLICT,
+                    Map.of("currentVersion", note.getVersion())
+            );
+        }
 
         if (request.getTitle() != null) {
             note.updateTitle(normalizeTitle(request.getTitle()));
@@ -138,22 +150,31 @@ public class NoteCommandService {
     }
 
     /**
-     * 소유권을 검증한 뒤 노트를 삭제한다.
+     * 소유권과 선택적 {@code If-Match} 버전을 검증한 뒤 노트를 삭제한다.
      */
-    public void deleteNote(Long noteId) {
+    public void deleteNote(Long noteId, String ifMatchHeader) {
+        Optional<Long> expectedVersionOpt = ifMatchVersionParser.parseOptional(ifMatchHeader);
         Long userId = currentUserProvider.getCurrentUserId();
         Note note = noteRepository.findByIdAndUserId(noteId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOTE_NOT_FOUND));
+        if (expectedVersionOpt.isPresent() && !Objects.equals(note.getVersion(), expectedVersionOpt.get())) {
+            throw new BusinessException(
+                    ErrorCode.NOTE_VERSION_CONFLICT,
+                    Map.of("currentVersion", note.getVersion())
+            );
+        }
         noteRepository.delete(note);
         noteRepository.flush();
     }
 
     /**
      * 발행된 아티클의 요약 노트({@link NoteType#ARTICLE_SUMMARY})를 생성하거나 갱신한다.
-     * {@code user_article_states} 행 잠금과 {@code READ_COMMITTED}로 최초 생성 경합을 직렬화한다.
+     * {@code user_article_states} 행 잠금과 {@code READ_COMMITTED}로 최초 생성 경합을 직렬화하며,
+     * 선택적 {@code If-Match} 헤더가 전달되면 기존 요약 노트의 버전을 검증한다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public NoteItem upsertArticleSummary(Long articleId, UpsertArticleSummaryRequest request) {
+    public NoteItem upsertArticleSummary(Long articleId, String ifMatchHeader, UpsertArticleSummaryRequest request) {
+        Optional<Long> expectedVersionOpt = ifMatchVersionParser.parseOptional(ifMatchHeader);
         Long userId = currentUserProvider.getCurrentUserId();
         LocalDateTime now = KstTimeConverter.now(clock);
 
@@ -178,6 +199,12 @@ public class NoteCommandService {
         Note saved;
         if (existingOpt.isPresent()) {
             Note existing = existingOpt.get();
+            if (expectedVersionOpt.isPresent() && !Objects.equals(existing.getVersion(), expectedVersionOpt.get())) {
+                throw new BusinessException(
+                        ErrorCode.NOTE_VERSION_CONFLICT,
+                        Map.of("currentVersion", existing.getVersion())
+                );
+            }
             existing.updateTitle(title);
             existing.updateContentMd(contentMd);
             existing.updateCategoryId(categoryId);

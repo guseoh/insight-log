@@ -6,6 +6,7 @@
  * 하이라이트 다시 보기(Revisit) 위젯, 최근 주석 스트림을 제공한다.
  */
 
+import { fetchPassages, type Passage } from "@/lib/api/client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -22,8 +23,18 @@ import { formatKstDate } from "@/lib/format/date";
 export function HomeView() {
   const [home, setHome] = useState<HomeResponse | null>(null);
   const [catalog, setCatalog] = useState<PublishedArticleSummary[]>([]);
-  const [recentNotes, setRecentNotes] = useState<NoteItem[]>([]);
+  const [recentNotes, setRecentNotes] = useState<NoteItem[] | null>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [past, setPast] = useState<Passage[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetchPassages(true).then(rows => {
+      if (!live || !rows.length) return;
+      const offset = Math.floor(Date.now() / 86400000) % rows.length;
+      setPast([...rows.slice(offset), ...rows.slice(0, offset)]);
+    }).catch(() => { /* 최근 표시로 대체 */ });
+    return () => { live = false; };
+  }, []);
   const [revisitIndex, setRevisitIndex] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,7 +46,7 @@ export function HomeView() {
       const [homeData, articleList, noteList] = await Promise.all([
         fetchHome(),
         fetchPublishedArticles(),
-        fetchNotes({}).catch(() => [] as NoteItem[]),
+        fetchNotes({}).catch(() => null),
       ]);
       setHome(homeData);
       setCatalog(articleList);
@@ -52,7 +63,7 @@ export function HomeView() {
     Promise.all([
       fetchHome(),
       fetchPublishedArticles(),
-      fetchNotes({}).catch(() => [] as NoteItem[]),
+      fetchNotes({}).catch(() => null),
     ])
       .then(([homeData, articleList, noteList]) => {
         if (!cancelled) {
@@ -88,7 +99,7 @@ export function HomeView() {
   if (loading) {
     return (
       <main className="mx-auto max-w-[1360px] space-y-6 px-6 py-7">
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="h-20 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
           <div className="h-20 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
           <div className="h-20 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
@@ -124,7 +135,7 @@ export function HomeView() {
   }
 
   const resume = home?.resumeEntry ?? null;
-  const recentHighlights = home?.recentHighlights ?? [];
+  const recentHighlights = past.length ? past : home?.recentHighlights ?? [];
   const activeRevisit =
     recentHighlights.length > 0
       ? recentHighlights[revisitIndex % recentHighlights.length]
@@ -133,35 +144,7 @@ export function HomeView() {
   return (
     <main className="mx-auto max-w-[1360px] space-y-6 px-6 py-7">
       {/* 상단 상태 메트릭 스트립 */}
-      <section className="grid grid-cols-4 gap-4">
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)]">
-          <p className="text-[11px] font-medium text-[var(--ink-muted)]">아티클</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-[var(--ink-primary)]">
-            {catalog.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)]">
-          <p className="text-[11px] font-medium text-[var(--ink-muted)]">최근 하이라이트</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-[var(--ink-primary)]">
-            {recentHighlights.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)]">
-          <p className="text-[11px] font-medium text-[var(--ink-muted)]">통합 노트</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-[var(--ink-primary)]">
-            {recentNotes.length}
-          </p>
-        </div>
-        <Link
-          href="/calendar"
-          className="group flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)]"
-        >
-          <p className="text-[11px] font-medium text-[var(--ink-muted)]">학습 캘린더</p>
-          <p className="mt-1 text-sm font-semibold text-[var(--accent-brand)] group-hover:underline">
-            월간 기록 보기 →
-          </p>
-        </Link>
-      </section>
+
 
       {/* 메인 2단 워크스페이스 */}
       <section className="grid grid-cols-12 gap-6">
@@ -170,10 +153,10 @@ export function HomeView() {
           {resume ? (
             <Link
               href={`/articles/${resume.articleId}`}
-              className="group flex items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4 shadow-[var(--shadow-sm)] transition-all hover:border-[var(--border-strong)]"
+              className="group flex flex-col items-start sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4 shadow-[var(--shadow-sm)] transition-all hover:border-[var(--border-strong)]"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-[11px] text-[var(--ink-muted)]">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
                   <span className="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent-brand)]">
                     이어 읽기
                   </span>
@@ -185,7 +168,7 @@ export function HomeView() {
                     {formatKstDate(resume.lastActivityAt)}
                   </time>
                 </div>
-                <p className="mt-1.5 truncate text-[15px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-brand)]">
+                <p className="mt-1.5 break-words text-lg sm:text-xl font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-brand)]">
                   {resume.title}
                 </p>
               </div>
@@ -259,7 +242,7 @@ export function HomeView() {
                             자료 {article.relatedResourceCount}
                           </span>
                         </div>
-                        <p className="truncate text-[14.5px] font-semibold text-[var(--ink-primary)] transition-colors group-hover:text-[var(--accent-brand)]">
+                        <p className="line-clamp-2 text-[14.5px] font-semibold text-[var(--ink-primary)] transition-colors group-hover:text-[var(--accent-brand)]">
                           {article.title}
                         </p>
                         {article.subtitle ? (
@@ -270,7 +253,7 @@ export function HomeView() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-4 text-xs text-[var(--ink-muted)]">
-                        <span className="tabular-nums">{article.publishDate ?? ""}</span>
+                        <span className="hidden sm:inline tabular-nums">{article.publishDate ?? ""}</span>
                         <span className="font-medium text-[var(--ink-secondary)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink-primary)]">
                           →
                         </span>
@@ -289,7 +272,7 @@ export function HomeView() {
           <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                다시 보기 · Revisit
+                <Link href="/passages">다시 만난 문장 →</Link>
               </h2>
               {recentHighlights.length > 1 ? (
                 <div className="flex items-center gap-1 text-[11px]">
@@ -355,7 +338,7 @@ export function HomeView() {
               </Link>
             </div>
 
-            {recentNotes.length === 0 ? (
+            {recentNotes === null ? <p role="alert">노트를 불러오지 못했습니다. <button onClick={() => window.location.reload()}>다시 시도</button></p> : recentNotes.length === 0 ? (
               <p className="py-6 text-center text-xs text-[var(--ink-muted)]">작성된 노트 없음</p>
             ) : (
               <ul className="space-y-2.5">
@@ -365,7 +348,7 @@ export function HomeView() {
                       href={
                         note.noteType === "ARTICLE_SUMMARY" && note.articleId
                           ? `/articles/${note.articleId}`
-                          : "/notes"
+                          : `/notes?noteId=${encodeURIComponent(note.id)}`
                       }
                       className="block rounded-lg border border-transparent bg-[var(--bg-subtle)]/65 p-3 transition-colors hover:border-[var(--border-strong)]"
                     >
@@ -383,6 +366,35 @@ export function HomeView() {
             )}
           </section>
         </aside>
+      </section>
+      <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)]">
+          <p className="text-[11px] font-medium text-[var(--ink-muted)]">아티클</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-[var(--ink-primary)]">
+            {catalog.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)]">
+          <p className="text-[11px] font-medium text-[var(--ink-muted)]">최근 표시 (최대 5개)</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-[var(--ink-primary)]">
+            {home?.recentHighlights.length ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)]">
+          <p className="text-[11px] font-medium text-[var(--ink-muted)]">통합 노트</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-[var(--ink-primary)]">
+            {recentNotes?.length ?? "—"}
+          </p>
+        </div>
+        <Link
+          href="/calendar"
+          className="group flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--border-strong)]"
+        >
+          <p className="text-[11px] font-medium text-[var(--ink-muted)]">학습 캘린더</p>
+          <p className="mt-1 text-sm font-semibold text-[var(--accent-brand)] group-hover:underline">
+            월간 기록 보기 →
+          </p>
+        </Link>
       </section>
     </main>
   );

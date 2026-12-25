@@ -52,6 +52,7 @@ import {
   FloatingHighlightToolbar,
   type FloatingAnchor,
 } from "./FloatingHighlightToolbar";
+import { HighlightInlinePopover } from "./HighlightInlinePopover";
 import { KeyboardHighlightModal } from "./KeyboardHighlightModal";
 import {
   ReaderAnnotationsRail,
@@ -83,20 +84,53 @@ export function ArticleReaderView() {
 
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
   const [railTab, setRailTab] = useState<ReaderRailTab>("summary");
+  const [mobileNotes, setMobileNotes] = useState(false);
   const [notePaneSize, setNotePaneSize] = useState<NotePaneSize>("normal");
   const [memoPanelRevision, setMemoPanelRevision] = useState(0);
   const [focusMemoNonce, setFocusMemoNonce] = useState(0);
   const [memoBusy, setMemoBusy] = useState(false);
   const [memoError, setMemoError] = useState<string | null>(null);
   const [versionConflict, setVersionConflict] = useState(false);
+  const [conflictReloadedId, setConflictReloadedId] = useState<string | null>(null);
+  const [inlinePopover, setInlinePopover] = useState<{
+    highlightId: string;
+    anchor: FloatingAnchor;
+  } | null>(null);
+  const [incomingQuote, setIncomingQuote] = useState<{ nonce: number; text: string } | null>(null);
 
   const [savingToLibrary, setSavingToLibrary] = useState(false);
   const [updatingState, setUpdatingState] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [spacing, setSpacing] = useState("1.85");
+  const [width, setWidth] = useState("700");
+  const [paper, setPaper] = useState(false);
   const [fontSize, setFontSize] = useState<ReaderFontSize>("md");
   const [fontFamily, setFontFamily] = useState<ReaderFontFamily>("sans");
   const [keyboardModalOpen, setKeyboardModalOpen] = useState(false);
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setFocus(false); };
+    window.addEventListener("keydown", escape);
+    const timer = window.setTimeout(() => {
+      try {
+        const prefs = JSON.parse(localStorage.getItem("insight:reader") ?? "{}");
+        if (["sans", "serif"].includes(prefs.family)) setFontFamily(prefs.family);
+        if (["sm", "md", "lg"].includes(prefs.size)) setFontSize(prefs.size);
+        if (["1.6", "1.85", "2.1"].includes(prefs.spacing)) setSpacing(prefs.spacing);
+        if (["600", "700", "840"].includes(prefs.width)) setWidth(prefs.width);
+        setPaper(prefs.paper === true);
+      } catch { /* 기본 독서 설정 유지 */ }
+    }, 0);
+    return () => { clearTimeout(timer); window.removeEventListener("keydown", escape); };
+  }, []);
+  const saveSettings = () => {
+    try {
+      localStorage.setItem("insight:reader", JSON.stringify({ family: fontFamily, size: fontSize, spacing, width, paper }));
+      window.alert("독서 설정을 이 기기에 저장했습니다.");
+    } catch { window.alert("이 기기에서 설정을 저장할 수 없습니다."); }
+  };
   const [scrollProgress, setScrollProgress] = useState(0);
 
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
@@ -105,7 +139,7 @@ export function ArticleReaderView() {
   const blockOrderByIdRef = useRef<Map<string, number>>(new Map());
   const lastSavedBlockIdRef = useRef<string | null>(null);
 
-  useReadingPositionSync(articleId, detail !== null, lastSavedBlockIdRef);
+  useReadingPositionSync(articleId, detail !== null, lastSavedBlockIdRef, readerScrollRef);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -166,16 +200,26 @@ export function ArticleReaderView() {
   );
 
   const reloadArticle = useCallback(
-    async (scrollToInitialTarget = true) => {
-      setLoading(true);
+    async (scrollToInitialTarget = true, silent = false) => {
+      if (!silent) {
+        setLoading(true);
+      }
       setLoadError(null);
       try {
         const response = await fetchArticleDetail(articleId);
         applyArticleResponse(response, scrollToInitialTarget);
       } catch (err) {
-        setLoadError(toApiError(err, "아티클을 불러오지 못했습니다."));
+        if (!silent) {
+          setLoadError(toApiError(err, "아티클을 불러오지 못했습니다."));
+        } else {
+          setMemoError(
+            err instanceof ApiError ? err.message : "최신 내용을 불러오지 못했습니다.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!silent) {
+          setLoading(false);
+        }
       }
     },
     [applyArticleResponse, articleId],
@@ -318,6 +362,7 @@ export function ArticleReaderView() {
     clientKey: string,
     color: HighlightColor,
     openMemo: boolean,
+    insertToNote = false,
   ) => {
     setSavingHighlight(true);
     setCreateError(null);
@@ -354,9 +399,16 @@ export function ArticleReaderView() {
       clearSelectionToolbar();
       setActiveHighlightId(created.id);
       if (openMemo) {
+        setFocus(false); setMobileNotes(true);
         if (notePaneSize === "hidden") setNotePaneSize("normal");
         setRailTab("annotations");
         setFocusMemoNonce((n) => n + 1);
+      } else if (insertToNote) {
+        setFocus(false); setMobileNotes(true);
+        if (notePaneSize === "hidden") setNotePaneSize("normal");
+        setRailTab("summary");
+        setIncomingQuote({ nonce: Date.now(), text: `> ${created.selectedText}` });
+        showToast("형광펜 저장 후 노트에 인용을 추가했습니다.");
       }
       setMemoError(null);
       setVersionConflict(false);
@@ -401,6 +453,7 @@ export function ArticleReaderView() {
       setHighlights((prev) =>
         sortHighlights(prev.map((item) => (item.id === updated.id ? updated : item))),
       );
+      setConflictReloadedId(null);
       showToast("주석을 저장했습니다.");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -423,6 +476,7 @@ export function ArticleReaderView() {
       setHighlights((prev) =>
         sortHighlights(prev.map((item) => (item.id === updated.id ? updated : item))),
       );
+      setConflictReloadedId(null);
       setMemoPanelRevision((prev) => prev + 1);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -443,6 +497,7 @@ export function ArticleReaderView() {
     try {
       await deleteHighlight(target.id, target.version);
       setHighlights((prev) => prev.filter((item) => item.id !== target.id));
+      setConflictReloadedId(null);
       if (activeHighlightId === target.id) setActiveHighlightId(null);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -458,11 +513,18 @@ export function ArticleReaderView() {
 
   const handleReloadLatest = async () => {
     const keepId = activeHighlightId;
-    await reloadArticle(false);
-    setMemoError(null);
-    setVersionConflict(false);
-    setMemoPanelRevision((prev) => prev + 1);
-    if (keepId) setActiveHighlightId(keepId);
+    setMemoBusy(true);
+    try {
+      await reloadArticle(false, true);
+      setMemoError(null);
+      setVersionConflict(false);
+      if (keepId) {
+        setActiveHighlightId(keepId);
+        setConflictReloadedId(keepId);
+      }
+    } finally {
+      setMemoBusy(false);
+    }
   };
 
   const handleAddToLibrary = async () => {
@@ -587,7 +649,7 @@ export function ArticleReaderView() {
             <div className="mt-8 h-40 animate-pulse rounded-xl bg-[var(--bg-surface)]" />
           </div>
         </div>
-        <div className="w-[460px] border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <div className="hidden lg:block w-[460px] border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
           <div className="h-64 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
         </div>
       </div>
@@ -626,18 +688,18 @@ export function ArticleReaderView() {
   const categoryStyle = getCategoryStyle(detail.article.defaultCategoryName);
   const isCompleted = detail.readingState?.readingStatus === "COMPLETED";
   const paneWidthClass =
-    notePaneSize === "wide" ? "w-[560px]" : notePaneSize === "normal" ? "w-[440px]" : "w-0";
+    notePaneSize === "wide" ? "w-full lg:w-[560px]" : "w-full lg:w-[440px]";
 
   return (
-    <div className="flex h-[calc(100vh-56px)] w-full overflow-hidden">
+    <div className={`flex w-full overflow-hidden ${focus ? "fixed inset-0 z-40 bg-[var(--bg-app)]" : "h-[calc(100dvh-56px)]"}`}>
       {/* 좌측: 독립 스크롤 아티클 읽기 패널 */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* 리더 전용 보조 액션 바 */}
         <div className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]">
-          <div className="flex h-11 items-center justify-between gap-3 px-5">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex flex-wrap whitespace-nowrap items-center justify-between gap-2 px-2 py-1.5 sm:px-3">
+            <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2.5">
               <Link
-                href="/"
+                href="/library"
                 className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               >
                 <ArrowLeftIcon className="h-3.5 w-3.5" />
@@ -646,6 +708,7 @@ export function ArticleReaderView() {
 
               <select
                 aria-label="내 카테고리"
+                style={{ minWidth: 0, maxWidth: "36%" }}
                 value={detail.readingState?.categoryId ?? ""}
                 disabled={updatingState}
                 onChange={(e) =>
@@ -673,7 +736,7 @@ export function ArticleReaderView() {
                     });
                     e.target.value = "";
                   }}
-                  className="max-w-[180px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] focus:outline-none"
+                  className="min-w-0 max-w-[180px] rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs text-[var(--ink-secondary)] focus:outline-none"
                 >
                   <option value="">목차 이동 ({headingBlocks.length})</option>
                   {headingBlocks.map((h, idx) => (
@@ -685,7 +748,18 @@ export function ArticleReaderView() {
               ) : null}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <button className="archive-control shrink-0" aria-expanded={toolsOpen} aria-controls="reader-tools"
+              onClick={() => setToolsOpen(!toolsOpen)}>{toolsOpen ? "닫기" : "읽기 도구"}</button>
+            <div id="reader-tools" className={`${toolsOpen ? "flex" : "hidden"} max-h-[35dvh] w-full flex-wrap items-center gap-3 overflow-y-auto py-2 text-sm`}>
+              <button className="px-2 py-1" onClick={() => { setFocus(!focus); setToolsOpen(false); }}>{focus ? "집중 종료 (Esc)" : "집중 모드"}</button>
+              <select aria-label="줄 간격" value={spacing} onChange={e => setSpacing(e.target.value)}>
+                <option value="1.6">좁게</option><option value="1.85">보통</option><option value="2.1">넓게</option>
+              </select>
+              <select aria-label="본문 너비" value={width} onChange={e => setWidth(e.target.value)}>
+                {["600","700","840"].map(w => <option key={w} value={w}>{w}px</option>)}
+              </select>
+              <button aria-pressed={paper} onClick={() => setPaper(!paper)}>{paper ? "기본 배경" : "미색 배경"}</button>
+              <button onClick={saveSettings}>설정 저장</button>
               <div className="flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[11px]">
                 <button
                   type="button"
@@ -763,17 +837,20 @@ export function ArticleReaderView() {
               <button
                 type="button"
                 onClick={() =>
-                  setNotePaneSize((prev) =>
-                    prev === "normal" ? "wide" : prev === "wide" ? "hidden" : "normal",
-                  )
+                  {
+                    setFocus(false);
+                    if (window.innerWidth < 1024) setMobileNotes(true);
+                    else setNotePaneSize(prev => prev === "normal" ? "wide" : prev === "wide" ? "hidden" : "normal");
+                  }
                 }
                 className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
               >
-                {notePaneSize === "normal"
+                <span className="lg:hidden">노트 열기</span>
+                <span className="hidden lg:inline">{notePaneSize === "normal"
                   ? "노트 넓게"
                   : notePaneSize === "wide"
                     ? "노트 접기"
-                    : "노트 열기"}
+                    : "노트 열기"}</span>
               </button>
             </div>
           </div>
@@ -790,9 +867,9 @@ export function ArticleReaderView() {
         <div
           ref={readerScrollRef}
           onScroll={handleReaderScroll}
-          className="flex-1 overflow-y-auto px-6 py-8"
+          className="flex-1 overflow-y-auto px-1 pt-3 pb-20 sm:px-6 sm:py-8"
         >
-          <article className="mx-auto max-w-[700px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-10 py-10 shadow-[var(--shadow-sm)]">
+          <article style={{ maxWidth: Number(width), "--reading-leading": spacing } as React.CSSProperties} data-paper={paper} className="reading-page mx-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-6 sm:px-10 sm:py-10 shadow-[var(--shadow-sm)]">
             <header className="mb-8 space-y-3 border-b border-[var(--border-subtle)] pb-7">
               <div className="flex items-center gap-2 text-xs">
                 <span
@@ -850,13 +927,26 @@ export function ArticleReaderView() {
                     fontSize={fontSize}
                     fontFamily={fontFamily}
                     registerBlockRef={registerBlockRef}
-                    onSelectHighlight={(item) => {
+                    onSelectHighlight={(item, element) => {
                       clearSelectionToolbar();
                       setMemoError(null);
                       setVersionConflict(false);
                       setActiveHighlightId(item.id);
-                      if (notePaneSize === "hidden") setNotePaneSize("normal");
-                      setRailTab("annotations");
+                      if (element) {
+                        const rect = element.getBoundingClientRect();
+                        setInlinePopover({
+                          highlightId: item.id,
+                          anchor: {
+                            top: rect.top < 120 ? rect.bottom : rect.top,
+                            left: rect.left + rect.width / 2,
+                            placement: rect.top < 120 ? "below" : "above",
+                          },
+                        });
+                      } else {
+                        setFocus(false); setMobileNotes(true);
+                        if (notePaneSize === "hidden") setNotePaneSize("normal");
+                        setRailTab("annotations");
+                      }
                     }}
                   />
                   {renderArticleVisualAfterBlock(articleId, block.blockOrder)}
@@ -868,7 +958,9 @@ export function ArticleReaderView() {
       </div>
 
       {/* 우측: 실시간 노트 정리 스튜디오 패널 */}
-      {notePaneSize !== "hidden" ? (
+      <button className="fixed bottom-4 right-4 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-[var(--ink-inverse)] lg:hidden" onClick={() => { setFocus(false); setMobileNotes(true); }}>노트 · 표시</button>
+      <div style={focus ? {display:"none"} : undefined} className={`${mobileNotes ? "fixed inset-x-0 bottom-0 top-14 z-20 flex flex-col bg-[var(--bg-surface)] pb-10" : "hidden"} ${notePaneSize === "hidden" ? "lg:hidden" : "lg:block"} lg:static lg:pb-0`}>
+        <button className="h-10 shrink-0 lg:hidden" onClick={() => setMobileNotes(false)}>← 본문으로</button>
         <ReaderAnnotationsRail
           articleId={articleId}
           articleTitle={detail.article.title}
@@ -882,6 +974,8 @@ export function ArticleReaderView() {
           memoBusy={memoBusy}
           memoError={memoError}
           versionConflict={versionConflict}
+          conflictReloadedId={conflictReloadedId}
+          incomingQuote={incomingQuote}
           relatedResources={detail.article.relatedResources}
           keyTakeaways={detail.article.keyTakeaways}
           reflectionPrompts={detail.article.reflectionPrompts}
@@ -899,6 +993,7 @@ export function ArticleReaderView() {
           onRemoveMemoOnly={(item) => void handleRemoveMemoOnly(item)}
           onDeleteHighlight={(item) => void handleDeleteHighlight(item)}
           onReloadLatest={() => void handleReloadLatest()}
+          onDismissConflict={() => setConflictReloadedId(null)}
           onSummarySaved={() => {
             setDetail((prev) =>
               prev && prev.libraryEntry === null
@@ -917,7 +1012,7 @@ export function ArticleReaderView() {
             );
           }}
         />
-      ) : null}
+      </div>
 
       {pendingSelection && floatingAnchor && pendingClientKey ? (
         <FloatingHighlightToolbar
@@ -925,12 +1020,60 @@ export function ArticleReaderView() {
           selectedText={pendingSelection.selectedText}
           saving={savingHighlight}
           errorMessage={createError}
-          onHighlight={(color, openMemo) =>
-            void commitHighlight(pendingSelection, pendingClientKey, color, openMemo)
+          onHighlight={(color, openMemo, insertToNote) =>
+            void commitHighlight(
+              pendingSelection,
+              pendingClientKey,
+              color,
+              openMemo,
+              Boolean(insertToNote),
+            )
           }
           onDismiss={clearSelectionToolbar}
         />
       ) : null}
+
+      {inlinePopover ? (() => {
+        const targetHighlight = highlights.find((h) => h.id === inlinePopover.highlightId);
+        if (!targetHighlight) return null;
+        return (
+          <HighlightInlinePopover
+            highlight={targetHighlight}
+            anchor={inlinePopover.anchor}
+            busy={memoBusy}
+            onChangeColor={(color) => {
+              void handleChangeColor(targetHighlight, color);
+              showToast("형광펜 색상을 변경했습니다.");
+            }}
+            onEditMemo={() => {
+              setInlinePopover(null);
+              setFocus(false);
+              setMobileNotes(true);
+              if (notePaneSize === "hidden") setNotePaneSize("normal");
+              setRailTab("annotations");
+              setActiveHighlightId(targetHighlight.id);
+              setFocusMemoNonce((n) => n + 1);
+            }}
+            onInsertToNote={() => {
+              setInlinePopover(null);
+              setFocus(false);
+              setMobileNotes(true);
+              if (notePaneSize === "hidden") setNotePaneSize("normal");
+              setRailTab("summary");
+              const quoteText = targetHighlight.inlineMemo
+                ? `> ${targetHighlight.selectedText}\n\n- ${targetHighlight.inlineMemo}`
+                : `> ${targetHighlight.selectedText}`;
+              setIncomingQuote({ nonce: Date.now(), text: quoteText });
+              showToast("노트에 인용을 추가했습니다.");
+            }}
+            onDelete={() => {
+              setInlinePopover(null);
+              void handleDeleteHighlight(targetHighlight);
+            }}
+            onClose={() => setInlinePopover(null)}
+          />
+        );
+      })() : null}
 
       <KeyboardHighlightModal
         open={keyboardModalOpen}
@@ -944,7 +1087,7 @@ export function ArticleReaderView() {
       {toast ? (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-zinc-700/70 bg-zinc-900/95 px-4 py-2 text-xs font-medium text-white shadow-[var(--shadow-pop)]"
+          className="fixed bottom-6 right-6 z-50 rounded-full border border-zinc-700/70 bg-zinc-900/95 px-4 py-2 text-xs font-medium text-white shadow-[var(--shadow-pop)]"
         >
           {toast}
         </div>

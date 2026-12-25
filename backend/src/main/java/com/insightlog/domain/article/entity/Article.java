@@ -90,6 +90,44 @@ public class Article extends BaseTimeEntity {
     }
 
     /**
+     * 데일리 큐레이션 또는 자동화 파이프라인(Codex/Dots)으로 생성된 아티클을 생성한다.
+     */
+    public static Article createCurated(
+            String title,
+            String subtitle,
+            String defaultCategoryName,
+            ArticleStatus status,
+            LocalDate publishDate,
+            int estimatedReadMinutes,
+            List<String> keyTakeaways,
+            List<String> reflectionPrompts,
+            List<RelatedResource> relatedResources
+    ) {
+        Article article = new Article();
+        article.title = title;
+        article.subtitle = subtitle;
+        article.defaultCategoryName = defaultCategoryName;
+        article.sourceType = ArticleSourceType.CURATED;
+        article.status = status;
+        article.publishDate = publishDate;
+        article.estimatedReadMinutes = Math.max(1, estimatedReadMinutes);
+        article.keyTakeaways = new ArrayList<>(keyTakeaways);
+        article.reflectionPrompts = new ArrayList<>(reflectionPrompts);
+        article.relatedResources = new ArrayList<>(relatedResources);
+        return article;
+    }
+
+    /**
+     * 초안·예약 상태의 아티클을 발행 상태({@link ArticleStatus#PUBLISHED})로 전환한다.
+     */
+    public void publish(LocalDate targetPublishDate) {
+        this.status = ArticleStatus.PUBLISHED;
+        if (this.publishDate == null && targetPublishDate != null) {
+            this.publishDate = targetPublishDate;
+        }
+    }
+
+    /**
      * 아티클이 현재 독자에게 노출 가능한 발행 상태인지 반환한다.
      *
      * @return {@link ArticleStatus#PUBLISHED}이면 {@code true}

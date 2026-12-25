@@ -38,18 +38,18 @@ function applyThemeToDocument(resolved: ResolvedTheme): void {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
+  const [preference, setPreferenceState] = useState<ThemePreference>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
 
   useEffect(() => {
-    let initialPref: ThemePreference = "system";
+    let initialPref: ThemePreference = "dark";
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved === "light" || saved === "dark" || saved === "system") {
         initialPref = saved;
       }
     } catch {
-      // storage 접근 불가 시 system 기본값 유지
+      // storage 접근 불가 시 dark 기본값 유지
     }
     const initialResolved = initialPref === "system" ? resolveSystemTheme() : initialPref;
     applyThemeToDocument(initialResolved);

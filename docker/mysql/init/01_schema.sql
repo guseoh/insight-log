@@ -178,6 +178,7 @@ CREATE TABLE notes (
     title         VARCHAR(200) NOT NULL,
     content_md    TEXT         NOT NULL,
     recorded_date DATE         NOT NULL,
+    version       BIGINT       NOT NULL DEFAULT 1,
     created_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 
@@ -191,6 +192,7 @@ CREATE TABLE notes (
         (note_type = 'ARTICLE_SUMMARY' AND article_id IS NOT NULL)
         OR (note_type = 'DIRECT_MEMO' AND article_id IS NULL)
     ),
+    CONSTRAINT chk_notes_version CHECK (version >= 1),
     INDEX idx_notes_user_category_updated (user_id, category_id, updated_at DESC),
     INDEX idx_notes_user_type_updated (user_id, note_type, updated_at DESC)
 ) ENGINE = InnoDB

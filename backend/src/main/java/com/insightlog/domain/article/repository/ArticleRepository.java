@@ -5,6 +5,7 @@ import com.insightlog.domain.article.entity.ArticleSourceType;
 import com.insightlog.domain.article.entity.ArticleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -54,4 +55,9 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
             ArticleStatus status,
             ArticleSourceType sourceType
     );
+
+    /**
+     * 동일 발행일에 등록된 아티클 존재 여부를 확인한다.
+     */
+    boolean existsByPublishDate(LocalDate publishDate);
 }

@@ -122,6 +122,7 @@ public class NoteQueryService {
                             note.getTitle(),
                             note.getContentMd(),
                             note.getRecordedDate(),
+                            note.getVersion(),
                             KstTimeConverter.toOffsetDateTime(note.getCreatedAt()),
                             KstTimeConverter.toOffsetDateTime(note.getUpdatedAt())
                     );

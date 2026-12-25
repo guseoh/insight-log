@@ -110,3 +110,10 @@ InsightLog는 호기심을 따라 인문학·철학·심리학·사회학·정�
 | **Step 7. 통합 노트 & 학습 캘린더 (v0.3 트랙 A)** | `notes`(`ARTICLE_SUMMARY`/`DIRECT_MEMO`) CRUD 및 `/notes` 화면, 월별 학습 활동 집계(`GET /api/v1/calendar?month=YYYY-MM`) 및 `/calendar` 화면 | **완료 (트랙 A v0.3.0 완료)** | 백엔드 **59/59**(`Step7NotesCalendarIntegrationTest` 포함, `ddl-auto: validate`) · 프론트엔드 lint/tsc/build **0 에러** |
 | **Step 8. 데스크톱 에디토리얼 리디자인 (v0.4.0)** | 다크/라이트/시스템 테마(FOUC 방지), 안내 문구 제거, 인라인 플로팅 형광펜 툴바(텍스트 노드 없는 CSS 밑줄), 228px 앱 셸 + `Ctrl+K` 팔레트, 3단 리더 워크벤치(TOC/본문/주석·요약·자료), 12종 SVG 도식·매트릭스, 심화 아티클(1~4 강화 + 6~7 추가), `GET /api/v1/articles` 카탈로그, 마스터-디테일 노트(`/notes`), 캘린더 KPI 대시보드(`/calendar`) | **완료 (v0.4.0 완료)** | 백엔드 **59/59** · 프론트엔드 lint/tsc/build **0 에러** · 브라우저 실화면(다크모드/도식/플로팅 형광펜/노트/캘린더) 검증 완료, 트랙 B/C는 Issue [#8](https://github.com/guseoh/insight-log/issues/8)·[#9](https://github.com/guseoh/insight-log/issues/9)로 관리 |
 | **Step 9. 상단 메뉴 · 스튜디오 홈 · 분할 노트 리더 (v0.5.0)** | 좌측 사이드바 → 56px 상단 내비게이션 바 전환, 블로그형 홈 → 구조화 테이블·Revisit 지식 데스크, 고딕 기본·단락 줄바꿈·`SECTION` 헤더 가독성 개선, 리더 우측 실시간 분할 `노트 정리` 스튜디오(`Ctrl+S`, `+ 표시 가져오기`, `노트 넓게/접기`) | **완료 (v0.5.0 완료)** | 프론트엔드 lint/tsc/build **0 에러** · 기존 하이라이트 오프셋 정합성 및 실화면 검증 완료 |
+
+## Phase 2~4 추가 구현
+
+- 홈 이어 읽기 우선 배치, 리더 집중 모드와 설정, 서재 필터 및 위치 복원, 문장 모음과 재방문, 노트 검색과 연결, 월간 회고를 추가했다.
+- 즐겨찾기·독서 설정·노트 초안·수정 이력(통합 노트에서 수정 전 최대 10개)은 현재 브라우저에만 남는다. 노트 본문의 `#태그`와 `[[노트 제목]]`은 노트에 함께 저장되며 연결은 현재 목록의 제목으로 찾는다. 브라우저 내장 요약 모델이 사용 가능할 때만 직접 요청한 문장을 요약한다.
+- 저장소 루트에서 Compose MySQL 실행 중 `python scripts/archive.py backup 경로.sql`로 전체 DB를 내보낸다. 사용자 정보도 포함되므로 저장소 외부에 안전하게 보관한다. 브라우저 전용 데이터는 제외된다.
+- 직접 생성한 신뢰할 수 있는 파일만 `python scripts/archive.py restore 경로.sql`로 복원한다. SQL을 관리자 권한으로 실행한다. 새 insightlog_restore_시각 DB에 복원하며 애플리케이션 DB 연결이나 권한은 자동 변경하지 않는다.

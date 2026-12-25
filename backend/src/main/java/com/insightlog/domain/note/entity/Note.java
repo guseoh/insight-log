@@ -9,23 +9,27 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 
 import java.time.LocalDate;
 
 /**
  * 아티클 요약({@link NoteType#ARTICLE_SUMMARY})과 독립 직접 메모({@link NoteType#DIRECT_MEMO})를
  * 통합 저장하는 노트 엔티티.
+ * DB 제약({@code version >= 1}) 및 API 초기 버전 계약을 유지하기 위해 {@link Persistable}로 신규 여부를 판별한다.
  */
 @Getter
 @Entity
 @Table(name = "notes")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Note extends BaseTimeEntity {
+public class Note extends BaseTimeEntity implements Persistable<Long> {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -55,6 +59,10 @@ public class Note extends BaseTimeEntity {
     @Column(name = "recorded_date", nullable = false)
     private LocalDate recordedDate;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 1L;
+
     /**
      * 독립 직접 메모({@link NoteType#DIRECT_MEMO}) 엔티티를 생성한다.
      */
@@ -73,6 +81,7 @@ public class Note extends BaseTimeEntity {
         note.title = title;
         note.contentMd = contentMd;
         note.recordedDate = recordedDate;
+        note.version = 1L;
         return note;
     }
 
@@ -95,6 +104,7 @@ public class Note extends BaseTimeEntity {
         note.title = title;
         note.contentMd = contentMd;
         note.recordedDate = recordedDate;
+        note.version = 1L;
         return note;
     }
 
@@ -112,5 +122,11 @@ public class Note extends BaseTimeEntity {
 
     public void updateRecordedDate(LocalDate recordedDate) {
         this.recordedDate = recordedDate;
+    }
+
+    @Override
+    @Transient
+    public boolean isNew() {
+        return this.id == null;
     }
 }
