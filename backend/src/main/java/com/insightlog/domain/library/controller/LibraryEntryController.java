@@ -38,7 +38,7 @@ public class LibraryEntryController {
             @Valid @RequestBody CreateLibraryEntryRequest request
     ) {
         CreateLibraryEntryResponse response = switch (request.mode()) {
-            case SEED -> libraryCommandService.create(request);
+            case SEED -> libraryCommandService.connectSeedArticle(request.articleId());
             case URL -> urlImportOrchestrator.importUrl(request.url());
             case LINK -> urlImportOrchestrator.saveLink(request.url(), request.title());
         };

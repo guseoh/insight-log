@@ -38,6 +38,25 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 알 수 없는 예외 객체를 표준 {@link ApiError} 인스턴스로 정규화한다.
+ */
+export function toApiError(
+  error: unknown,
+  fallbackMessage: string,
+  fallbackCode = "UNKNOWN_ERROR",
+): ApiError {
+  if (error instanceof ApiError) {
+    return error;
+  }
+  return new ApiError(0, {
+    code: fallbackCode,
+    message: fallbackMessage,
+    details: {},
+    retryable: true,
+  });
+}
+
 async function requestJson<T>(
   path: string,
   init: RequestInit = {},

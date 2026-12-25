@@ -15,20 +15,20 @@ import {
   createSeedLibraryEntry,
   deleteHighlight,
   fetchArticleDetail,
+  toApiError,
   updateHighlightMemo,
-  updateReadingPosition,
 } from "@/lib/api/client";
 import type { ArticleDetailResponse, HighlightItem } from "@/lib/api/types";
 import {
   resolveSingleBlockSelection,
   type ParagraphSelection,
 } from "@/lib/highlight/segments";
+import { ArticleReaderHeader } from "./ArticleReaderHeader";
 import { BlockRenderer } from "./BlockRenderer";
 import { HighlightActionBar } from "./HighlightActionBar";
 import { HighlightMemoPanel } from "./HighlightMemoPanel";
 import { RelatedResourcesSection } from "./RelatedResourcesSection";
-
-const READING_POSITION_DEBOUNCE_MS = 1500;
+import { useReadingPositionSync } from "./useReadingPositionSync";
 
 export function ArticleReaderView() {
   const params = useParams<{ articleId: string }>();
@@ -58,7 +58,8 @@ export function ArticleReaderView() {
   const blockTextByIdRef = useRef<Map<string, string>>(new Map());
   const blockOrderByIdRef = useRef<Map<string, number>>(new Map());
   const lastSavedBlockIdRef = useRef<string | null>(null);
-  const readingDebounceRef = useRef<number | null>(null);
+
+  useReadingPositionSync(articleId, detail !== null, lastSavedBlockIdRef);
 
   const applyArticleResponse = useCallback(
     (response: ArticleDetailResponse, scrollToInitialTarget: boolean) => {
@@ -123,16 +124,7 @@ export function ArticleReaderView() {
         const response = await fetchArticleDetail(articleId);
         applyArticleResponse(response, scrollToInitialTarget);
       } catch (err) {
-        setLoadError(
-          err instanceof ApiError
-            ? err
-            : new ApiError(0, {
-                code: "UNKNOWN_ERROR",
-                message: "아티클을 불러오지 못했습니다.",
-                details: {},
-                retryable: true,
-              }),
-        );
+        setLoadError(toApiError(err, "아티클을 불러오지 못했습니다."));
       } finally {
         setLoading(false);
       }
@@ -151,16 +143,7 @@ export function ArticleReaderView() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setLoadError(
-            err instanceof ApiError
-              ? err
-              : new ApiError(0, {
-                  code: "UNKNOWN_ERROR",
-                  message: "아티클을 불러오지 못했습니다.",
-                  details: {},
-                  retryable: true,
-                }),
-          );
+          setLoadError(toApiError(err, "아티클을 불러오지 못했습니다."));
         }
       })
       .finally(() => {
@@ -190,45 +173,6 @@ export function ArticleReaderView() {
       blockElementsRef.current.delete(blockId);
     }
   }, []);
-
-  // 스크롤 기반 읽기 위치 자동 저장 (IntersectionObserver + 1.5초 디바운스)
-  useEffect(() => {
-    if (!detail) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (!visible) return;
-        const blockId = (visible.target as HTMLElement).dataset.observeBlockId;
-        if (!blockId || blockId === lastSavedBlockIdRef.current) return;
-
-        if (readingDebounceRef.current !== null) {
-          window.clearTimeout(readingDebounceRef.current);
-        }
-        readingDebounceRef.current = window.setTimeout(() => {
-          void updateReadingPosition(articleId, blockId)
-            .then(() => {
-              lastSavedBlockIdRef.current = blockId;
-            })
-            .catch(() => {
-              // 읽기 위치 저장 실패는 읽기 흐름을 방해하지 않는다.
-            });
-        }, READING_POSITION_DEBOUNCE_MS);
-      },
-      { threshold: [0.5], rootMargin: "-15% 0px -35% 0px" },
-    );
-
-    const nodes = document.querySelectorAll<HTMLElement>("[data-observe-block-id]");
-    nodes.forEach((node) => observer.observe(node));
-
-    return () => {
-      observer.disconnect();
-      if (readingDebounceRef.current !== null) {
-        window.clearTimeout(readingDebounceRef.current);
-      }
-    };
-  }, [articleId, detail]);
 
   const highlightsByBlockId = useMemo(() => {
     const grouped = new Map<string, HighlightItem[]>();
@@ -286,6 +230,22 @@ export function ArticleReaderView() {
         const filtered = prev.filter((item) => item.id !== created.id);
         return sortHighlights([...filtered, created]);
       });
+      // 첫 하이라이트 저장 시 서버가 시드 글을 서재에 자동 연결하므로 헤더 상태를 즉시 동기화한다.
+      setDetail((prev) =>
+        prev && prev.libraryEntry === null
+          ? {
+              ...prev,
+              libraryEntry: {
+                id: "linked-by-highlight",
+                entryKind: "READER",
+                sourceUrl: null,
+                sourceAuthor: null,
+                sourcePublishedAt: null,
+                lastActivityAt: created.createdAt,
+              },
+            }
+          : prev,
+      );
       window.getSelection()?.removeAllRanges();
       setPendingSelection(null);
       setPendingClientKey(null);
@@ -455,61 +415,12 @@ export function ArticleReaderView() {
   return (
     <main className="mx-auto max-w-[680px] px-4 pb-44 pt-8 sm:px-6 sm:pt-10">
       <article>
-        <header className="space-y-3 border-b border-[var(--border-subtle)] pb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 font-medium text-zinc-700">
-                {detail.article.defaultCategoryName}
-              </span>
-              <span>약 {detail.article.estimatedReadMinutes}분 읽기</span>
-              {detail.article.publishDate ? <span>· {detail.article.publishDate}</span> : null}
-            </div>
-            {detail.libraryEntry ? (
-              <Link
-                href="/library"
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1 font-medium text-[var(--ink-secondary)] hover:border-zinc-400 hover:text-[var(--ink-primary)]"
-              >
-                서재에 담김
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled={savingToLibrary}
-                onClick={() => void handleAddToLibrary()}
-                className="rounded-full border border-zinc-800 bg-[var(--accent-ink)] px-3 py-1 font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-              >
-                {savingToLibrary ? "담는 중..." : "서재에 담기"}
-              </button>
-            )}
-          </div>
-          <h1 className="text-2xl font-bold leading-snug tracking-tight text-[var(--ink-primary)] sm:text-3xl">
-            {detail.article.title}
-          </h1>
-          {detail.article.subtitle ? (
-            <p className="text-base leading-relaxed text-[var(--ink-secondary)]">
-              {detail.article.subtitle}
-            </p>
-          ) : null}
-          {detail.libraryEntry?.sourceUrl ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-muted)]">
-              {detail.libraryEntry.sourceAuthor ? <span>{detail.libraryEntry.sourceAuthor}</span> : null}
-              {detail.libraryEntry.sourcePublishedAt ? (
-                <span>{detail.libraryEntry.sourcePublishedAt}</span>
-              ) : null}
-              <a
-                href={detail.libraryEntry.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline decoration-zinc-300 underline-offset-4 hover:text-[var(--ink-primary)] hover:decoration-zinc-700"
-              >
-                원문 보기 ↗
-              </a>
-            </div>
-          ) : null}
-          <p className="pt-1 text-xs text-[var(--ink-muted)]">
-            문단 안에서 텍스트를 드래그하거나 문단 오른쪽의 “키보드로 구절 선택”으로 형광펜과 주석을 남길 수 있습니다.
-          </p>
-        </header>
+        <ArticleReaderHeader
+          article={detail.article}
+          libraryEntry={detail.libraryEntry}
+          savingToLibrary={savingToLibrary}
+          onAddToLibrary={() => void handleAddToLibrary()}
+        />
 
         {notice ? (
           <div

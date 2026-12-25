@@ -107,13 +107,27 @@ class Step4UrlImportIntegrationTest {
                 .andExpect(jsonPath("$.article.sourceType").value("USER_CUSTOM"))
                 .andExpect(jsonPath("$.blocks.length()").value(2));
 
-        // utm_campaign만 다른 동일 URL -> 200 OK 중복 멱등 반환
+        long blockId = jdbcTemplate.queryForObject(
+                "SELECT id FROM article_blocks WHERE article_id = ? AND block_order = 0",
+                Long.class, Long.parseLong(articleId)
+        );
+        jdbcTemplate.update(
+                """
+                INSERT INTO highlights
+                    (user_id, article_id, block_id, client_key, start_offset, end_offset, selected_text, color_code, version, created_at, updated_at)
+                VALUES (?, ?, ?, 'step4-dedup-key', 0, 2, '외부', 'YELLOW', 1, NOW(6), NOW(6))
+                """,
+                SEED_USER_ID, Long.parseLong(articleId), blockId
+        );
+
+        // utm_campaign만 다른 동일 URL -> 200 OK 중복 멱등 반환 및 실제 highlightCount 보존 검증
         mockMvc.perform(post("/api/v1/library/entries")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"mode\":\"URL\",\"url\":\"https://EXAMPLE.ORG/essay/?utm_campaign=mail\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(false))
-                .andExpect(jsonPath("$.entry.entryId").value(entryId));
+                .andExpect(jsonPath("$.entry.entryId").value(entryId))
+                .andExpect(jsonPath("$.entry.highlightCount").value(1));
     }
 
     @Test

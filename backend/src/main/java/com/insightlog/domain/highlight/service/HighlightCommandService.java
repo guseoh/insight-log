@@ -2,9 +2,8 @@ package com.insightlog.domain.highlight.service;
 
 import com.insightlog.domain.article.entity.Article;
 import com.insightlog.domain.article.entity.ArticleBlock;
-import com.insightlog.domain.article.entity.ArticleStatus;
-import com.insightlog.domain.article.repository.ArticleBlockRepository;
-import com.insightlog.domain.article.repository.ArticleRepository;
+import com.insightlog.domain.article.policy.PublishedArticleBlockLookup;
+import com.insightlog.domain.article.policy.PublishedArticleBlockLookup.PublishedArticleBlock;
 import com.insightlog.domain.highlight.dto.CreateHighlightRequest;
 import com.insightlog.domain.highlight.dto.HighlightResponse;
 import com.insightlog.domain.highlight.dto.HighlightResponse.CreateHighlightResult;
@@ -16,6 +15,7 @@ import com.insightlog.domain.highlight.repository.HighlightOverlapQueryRepositor
 import com.insightlog.domain.highlight.repository.HighlightRepository;
 import com.insightlog.domain.library.port.LibraryActivitySyncPort;
 import com.insightlog.global.auth.CurrentUserProvider;
+import com.insightlog.global.common.KstTimeConverter;
 import com.insightlog.global.error.BusinessException;
 import com.insightlog.global.error.ErrorCode;
 import com.insightlog.global.http.IfMatchVersionParser;
@@ -42,8 +42,7 @@ public class HighlightCommandService {
 
     private final CurrentUserProvider currentUserProvider;
     private final Clock clock;
-    private final ArticleRepository articleRepository;
-    private final ArticleBlockRepository articleBlockRepository;
+    private final PublishedArticleBlockLookup publishedArticleBlockLookup;
     private final ArticleHighlightLockPort articleHighlightLockPort;
     private final HighlightRepository highlightRepository;
     private final HighlightOverlapQueryRepository highlightOverlapQueryRepository;
@@ -61,17 +60,11 @@ public class HighlightCommandService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CreateHighlightResult create(Long articleId, CreateHighlightRequest request) {
         Long userId = currentUserProvider.getCurrentUserId();
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = KstTimeConverter.now(clock);
 
-        Article article = articleRepository.findByIdAndStatus(articleId, ArticleStatus.PUBLISHED)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ARTICLE_NOT_FOUND));
-
-        ArticleBlock block = articleBlockRepository.findById(request.blockId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.BLOCK_NOT_FOUND));
-
-        if (!block.getArticle().getId().equals(articleId)) {
-            throw new BusinessException(ErrorCode.BLOCK_ARTICLE_MISMATCH);
-        }
+        PublishedArticleBlock target = publishedArticleBlockLookup.requirePublishedBlock(articleId, request.blockId());
+        Article article = target.article();
+        ArticleBlock block = target.block();
 
         articleHighlightLockPort.acquireLock(userId, articleId, now);
 
@@ -133,7 +126,7 @@ public class HighlightCommandService {
     ) {
         long expectedVersion = ifMatchVersionParser.parseRequired(ifMatchHeader);
         Long userId = currentUserProvider.getCurrentUserId();
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = KstTimeConverter.now(clock);
 
         Highlight highlight = highlightRepository.findByIdAndUserId(highlightId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.HIGHLIGHT_NOT_FOUND));
@@ -162,7 +155,7 @@ public class HighlightCommandService {
     public void delete(Long highlightId, String ifMatchHeader) {
         Optional<Long> expectedVersionOpt = ifMatchVersionParser.parseOptional(ifMatchHeader);
         Long userId = currentUserProvider.getCurrentUserId();
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = KstTimeConverter.now(clock);
 
         Highlight highlight = highlightRepository.findByIdAndUserId(highlightId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.HIGHLIGHT_NOT_FOUND));
