@@ -112,10 +112,15 @@ public class SafeHttpUrlDocumentFetcher implements UrlDocumentFetcherPort {
                 );
             }
 
-            validateContentType(response);
-            validateContentLengthHeader(response);
-
-            byte[] bytes = readLimitedBytes(response.body(), deadlineNanos);
+            byte[] bytes;
+            try {
+                validateContentType(response);
+                validateContentLengthHeader(response);
+                bytes = readLimitedBytes(response.body(), deadlineNanos);
+            } catch (RuntimeException ex) {
+                closeQuietly(response.body());
+                throw ex;
+            }
             Charset charset = detectCharset(response, bytes);
             return new FetchedDocument(currentUri.toString(), new String(bytes, charset));
         }

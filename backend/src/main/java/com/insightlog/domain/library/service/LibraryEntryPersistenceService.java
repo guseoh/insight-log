@@ -2,8 +2,11 @@ package com.insightlog.domain.library.service;
 
 import com.insightlog.domain.article.entity.Article;
 import com.insightlog.domain.article.entity.ArticleBlock;
+import com.insightlog.domain.article.entity.UserArticleState;
 import com.insightlog.domain.article.repository.ArticleBlockRepository;
 import com.insightlog.domain.article.repository.ArticleRepository;
+import com.insightlog.domain.article.repository.UserArticleStateRepository;
+import com.insightlog.domain.highlight.repository.HighlightRepository;
 import com.insightlog.domain.library.dto.CreateLibraryEntryResponse;
 import com.insightlog.domain.library.dto.LibraryEntryItem;
 import com.insightlog.domain.library.entity.EntryKind;
@@ -36,6 +39,8 @@ public class LibraryEntryPersistenceService {
     private final LibraryEntryRepository libraryEntryRepository;
     private final ArticleRepository articleRepository;
     private final ArticleBlockRepository articleBlockRepository;
+    private final UserArticleStateRepository userArticleStateRepository;
+    private final HighlightRepository highlightRepository;
 
     /**
      * 동일 사용자·URL 해시로 이미 등록된 서재 항목을 조회한다.
@@ -185,23 +190,32 @@ public class LibraryEntryPersistenceService {
     }
 
     private LibraryEntryItem toItem(LibraryEntry entry) {
-        String categoryName = entry.getArticleId() == null
+        Long articleId = entry.getArticleId();
+        String categoryName = articleId == null
                 ? null
-                : articleRepository.findById(entry.getArticleId())
+                : articleRepository.findById(articleId)
                 .map(Article::getDefaultCategoryName)
+                .orElse(null);
+        long highlightCount = articleId == null
+                ? 0L
+                : highlightRepository.countByUserIdAndArticleId(entry.getUserId(), articleId);
+        Long lastBlockId = articleId == null
+                ? null
+                : userArticleStateRepository.findByUserIdAndArticleId(entry.getUserId(), articleId)
+                .map(UserArticleState::getLastBlockId)
                 .orElse(null);
         return new LibraryEntryItem(
                 entry.getId(),
                 entry.getEntryKind(),
-                entry.getArticleId(),
+                articleId,
                 entry.getTitle(),
                 categoryName,
                 entry.getSourceUrl(),
                 entry.getSourceAuthor(),
                 entry.getSourcePublishedAt(),
                 KstTimeConverter.toOffsetDateTime(entry.getLastActivityAt()),
-                0L,
-                null
+                highlightCount,
+                lastBlockId
         );
     }
 }

@@ -21,14 +21,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * 홈 화면 조회를 전담하는 CQRS-lite 읽기 전용 서비스.
- * 공유 불변 데이터(대표 칼럼)와 사용자 개인화 데이터(이어 읽기, 최근 표시)를 분리 조회해 N+1을 방지한다.
+ * 대표 칼럼, 이어 읽기, 최근 표시를 조회할 때 필요한 아티클 메타데이터를 단일 배치 쿼리로 합쳐 N+1과 중복 조회를 제거한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -54,8 +56,26 @@ public class HomeQueryService {
                 .map(this::toFeaturedResponse)
                 .orElse(null);
 
-        ResumeEntryResponse resumeEntry = loadResumeEntry(userId);
-        List<RecentHighlightResponse> recentHighlights = loadRecentHighlights(userId);
+        LibraryEntry resumeSource = libraryEntryRepository
+                .findFirstByUserIdAndEntryKindOrderByLastActivityAtDescIdDesc(userId, EntryKind.READER)
+                .orElse(null);
+        List<Highlight> recentSource = highlightRepository.findTop5ByUserIdOrderByCreatedAtDescIdDesc(userId);
+
+        Set<Long> articleIds = new HashSet<>();
+        if (resumeSource != null && resumeSource.getArticleId() != null) {
+            articleIds.add(resumeSource.getArticleId());
+        }
+        for (Highlight highlight : recentSource) {
+            articleIds.add(highlight.getArticleId());
+        }
+
+        Map<Long, Article> articleById = articleIds.isEmpty()
+                ? Map.of()
+                : articleRepository.findAllByIdIn(articleIds).stream()
+                .collect(Collectors.toMap(Article::getId, Function.identity()));
+
+        ResumeEntryResponse resumeEntry = buildResumeEntry(userId, resumeSource, articleById);
+        List<RecentHighlightResponse> recentHighlights = buildRecentHighlights(recentSource, articleById);
 
         return new HomeResponse(featuredArticle, resumeEntry, recentHighlights);
     }
@@ -72,17 +92,17 @@ public class HomeQueryService {
         );
     }
 
-    private ResumeEntryResponse loadResumeEntry(Long userId) {
-        LibraryEntry entry = libraryEntryRepository
-                .findFirstByUserIdAndEntryKindOrderByLastActivityAtDescIdDesc(userId, EntryKind.READER)
-                .orElse(null);
+    private ResumeEntryResponse buildResumeEntry(
+            Long userId,
+            LibraryEntry entry,
+            Map<Long, Article> articleById
+    ) {
         if (entry == null || entry.getArticleId() == null) {
             return null;
         }
         Long articleId = entry.getArticleId();
-        String categoryName = articleRepository.findById(articleId)
-                .map(Article::getDefaultCategoryName)
-                .orElse(null);
+        Article article = articleById.get(articleId);
+        String categoryName = article == null ? null : article.getDefaultCategoryName();
         Long lastBlockId = userArticleStateRepository.findByUserIdAndArticleId(userId, articleId)
                 .map(UserArticleState::getLastBlockId)
                 .orElse(null);
@@ -99,27 +119,27 @@ public class HomeQueryService {
         );
     }
 
-    private List<RecentHighlightResponse> loadRecentHighlights(Long userId) {
-        List<Highlight> highlights = highlightRepository.findTop5ByUserIdOrderByCreatedAtDescIdDesc(userId);
+    private List<RecentHighlightResponse> buildRecentHighlights(
+            List<Highlight> highlights,
+            Map<Long, Article> articleById
+    ) {
         if (highlights.isEmpty()) {
             return List.of();
         }
-        Set<Long> articleIds = highlights.stream()
-                .map(Highlight::getArticleId)
-                .collect(Collectors.toSet());
-        Map<Long, String> titleByArticleId = articleRepository.findAllByIdIn(articleIds).stream()
-                .collect(Collectors.toMap(Article::getId, Article::getTitle));
-
         return highlights.stream()
-                .map(highlight -> new RecentHighlightResponse(
-                        highlight.getId(),
-                        highlight.getArticleId(),
-                        titleByArticleId.getOrDefault(highlight.getArticleId(), ""),
-                        highlight.getBlockId(),
-                        highlight.getSelectedText(),
-                        highlight.getInlineMemo(),
-                        KstTimeConverter.toOffsetDateTime(highlight.getCreatedAt())
-                ))
+                .map(highlight -> {
+                    Article article = articleById.get(highlight.getArticleId());
+                    String title = article == null ? "" : article.getTitle();
+                    return new RecentHighlightResponse(
+                            highlight.getId(),
+                            highlight.getArticleId(),
+                            title,
+                            highlight.getBlockId(),
+                            highlight.getSelectedText(),
+                            highlight.getInlineMemo(),
+                            KstTimeConverter.toOffsetDateTime(highlight.getCreatedAt())
+                    );
+                })
                 .toList();
     }
 }

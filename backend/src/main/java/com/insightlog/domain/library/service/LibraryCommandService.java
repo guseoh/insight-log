@@ -6,8 +6,6 @@ import com.insightlog.domain.article.entity.UserArticleState;
 import com.insightlog.domain.article.repository.ArticleRepository;
 import com.insightlog.domain.highlight.port.ArticleHighlightLockPort;
 import com.insightlog.domain.highlight.repository.HighlightRepository;
-import com.insightlog.domain.library.dto.CreateLibraryEntryMode;
-import com.insightlog.domain.library.dto.CreateLibraryEntryRequest;
 import com.insightlog.domain.library.dto.CreateLibraryEntryResponse;
 import com.insightlog.domain.library.dto.LibraryEntryItem;
 import com.insightlog.domain.library.entity.LibraryEntry;
@@ -23,13 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * 서재 항목 등록을 처리하는 CQRS-lite Command 서비스.
- * Step 3에서는 {@code mode: SEED}의 멱등·동시성 안전 등록을 지원한다.
+ * 큐레이션 시드 아티클의 멱등·동시성 안전 서재 연결({@code mode: SEED})을 전담하는 CQRS-lite Command 서비스.
  */
 @Service
 @RequiredArgsConstructor
@@ -43,24 +39,13 @@ public class LibraryCommandService {
     private final HighlightRepository highlightRepository;
 
     /**
-     * 요청 모드에 따라 서재 항목을 등록하거나 기존 항목을 멱등 반환한다.
+     * 발행된 시드 아티클을 사용자의 서재에 연결하거나 기존 서재 항목을 멱등 반환한다.
      *
-     * @param request 서재 항목 등록 요청 DTO
+     * @param articleId 연결할 아티클 ID
      * @return 신규 생성 여부와 서재 항목 DTO
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CreateLibraryEntryResponse create(CreateLibraryEntryRequest request) {
-        if (request.mode() != CreateLibraryEntryMode.SEED) {
-            throw new BusinessException(
-                    ErrorCode.VALIDATION_ERROR,
-                    "현재 단계에서는 mode=SEED 등록만 지원합니다.",
-                    Map.of("mode", request.mode().name())
-            );
-        }
-        return connectSeedArticle(request.articleId());
-    }
-
-    private CreateLibraryEntryResponse connectSeedArticle(Long articleId) {
+    public CreateLibraryEntryResponse connectSeedArticle(Long articleId) {
         if (articleId == null) {
             throw new BusinessException(
                     ErrorCode.VALIDATION_ERROR,
@@ -70,7 +55,7 @@ public class LibraryCommandService {
         }
 
         Long userId = currentUserProvider.getCurrentUserId();
-        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = KstTimeConverter.now(clock);
 
         Article article = articleRepository.findByIdAndStatus(articleId, ArticleStatus.PUBLISHED)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ARTICLE_NOT_FOUND));

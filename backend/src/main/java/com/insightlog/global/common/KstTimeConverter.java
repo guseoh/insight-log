@@ -1,18 +1,30 @@
 package com.insightlog.global.common;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 /**
  * DB에 저장된 {@link LocalDateTime}을 한국 표준시({@code Asia/Seoul}, {@code +09:00})의
- * {@link OffsetDateTime}으로 변환하는 시간 변환 유틸리티 클래스.
+ * {@link OffsetDateTime}으로 변환하고, MySQL {@code DATETIME(6)} 정밀도에 맞춘 현재 시각을 제공하는 유틸리티 클래스.
  */
 public final class KstTimeConverter {
 
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private KstTimeConverter() {
+    }
+
+    /**
+     * 주어진 {@link Clock}의 현재 시각을 MySQL {@code DATETIME(6)} 마이크로초 정밀도로 절삭해 반환한다.
+     *
+     * @param clock 주입된 KST 기준 시계
+     * @return 마이크로초 정밀도의 현재 {@link LocalDateTime}
+     */
+    public static LocalDateTime now(Clock clock) {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 
     /**

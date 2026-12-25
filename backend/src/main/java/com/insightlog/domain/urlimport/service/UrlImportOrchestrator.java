@@ -10,9 +10,10 @@ import com.insightlog.domain.urlimport.policy.UrlNormalizer;
 import com.insightlog.domain.urlimport.policy.UrlNormalizer.NormalizedUrl;
 import com.insightlog.domain.urlimport.port.UrlDocumentFetcherPort;
 import com.insightlog.domain.urlimport.port.UrlDocumentFetcherPort.FetchedDocument;
-import com.insightlog.domain.urlimport.port.UrlImportConcurrencyLimiter;
+import com.insightlog.domain.urlimport.port.UrlImportConcurrencyLimiterPort;
 import com.insightlog.domain.urlimport.port.UrlImportRateLimiterPort;
 import com.insightlog.global.auth.CurrentUserProvider;
+import com.insightlog.global.common.KstTimeConverter;
 import com.insightlog.global.error.BusinessException;
 import com.insightlog.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,6 @@ import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 /**
@@ -41,7 +41,7 @@ public class UrlImportOrchestrator {
     private final UrlNormalizer urlNormalizer;
     private final SsrfAddressValidator ssrfAddressValidator;
     private final UrlImportRateLimiterPort rateLimiterPort;
-    private final UrlImportConcurrencyLimiter concurrencyLimiter;
+    private final UrlImportConcurrencyLimiterPort concurrencyLimiter;
     private final UrlDocumentFetcherPort urlDocumentFetcherPort;
     private final HtmlArticleExtractor htmlArticleExtractor;
     private final LibraryEntryPersistenceService persistenceService;
@@ -65,7 +65,7 @@ public class UrlImportOrchestrator {
         FetchedDocument fetched = concurrencyLimiter.execute(() -> urlDocumentFetcherPort.fetch(normalized.normalizedUrl()));
         ExtractedArticle extracted = htmlArticleExtractor.extract(fetched.html(), fetched.finalUrl());
 
-        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = KstTimeConverter.now(clock);
         try {
             return persistenceService.saveExtractedReader(userId, normalized, extracted, now);
         } catch (DataIntegrityViolationException ex) {
@@ -88,7 +88,7 @@ public class UrlImportOrchestrator {
         ssrfAddressValidator.validateSyntaxOnly(URI.create(normalized.normalizedUrl()));
 
         String title = resolveLinkTitle(rawTitle, normalized.normalizedUrl());
-        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = KstTimeConverter.now(clock);
         try {
             return persistenceService.saveLink(userId, normalized, title, now);
         } catch (DataIntegrityViolationException ex) {
@@ -112,7 +112,7 @@ public class UrlImportOrchestrator {
         FetchedDocument fetched = concurrencyLimiter.execute(() -> urlDocumentFetcherPort.fetch(targetUrl));
         ExtractedArticle extracted = htmlArticleExtractor.extract(fetched.html(), fetched.finalUrl());
 
-        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = KstTimeConverter.now(clock);
         return persistenceService.promoteLinkToReader(userId, entryId, extracted, now);
     }
 
